@@ -71,19 +71,38 @@ class EmployeeController extends Controller
         ];
 
         $nextEmployeeId = $this->employeeService->generateNextEmployeeId();
+        $payrollSummary = $this->employeeService->getMonthlyPayrollReport($month);
 
         return Inertia::render('Employees/Index', [
             'employees' => $employees,
             'accounts' => $accounts,
             'stats' => $stats,
             'missingAlerts' => $missingAlerts,
+            'payrollSummary' => $payrollSummary,
             'selectedDate' => $date,
+            'selectedMonth' => $month,
             'nextEmployeeId' => $nextEmployeeId,
             'filters' => [
                 'status' => $status,
                 'department' => $department ?? 'all',
                 'search' => $search ?? '',
             ],
+        ]);
+    }
+
+    /**
+     * Monthly Staff Payroll & Attendance Report.
+     */
+    public function payrollReport(Request $request): Response
+    {
+        $month = $request->query('month', now()->format('Y-m'));
+        $payroll = $this->employeeService->getMonthlyPayrollReport($month);
+        $accounts = FinancialAccount::where('is_active', true)->orderBy('name')->get();
+
+        return Inertia::render('Employees/Payroll', [
+            'payroll' => $payroll,
+            'accounts' => $accounts,
+            'selectedMonth' => $month,
         ]);
     }
 
@@ -132,7 +151,7 @@ class EmployeeController extends Controller
             'records' => 'required|array',
             'records.*.employee_id' => 'required|exists:employees,id',
             'records.*.status' => 'required|in:present,absent,half_day,leave',
-            'records.*.shift' => 'nullable|string|in:morning,evening',
+            'records.*.shift' => 'nullable|string|max:50',
             'records.*.notes' => 'nullable|string',
         ]);
 
@@ -155,12 +174,12 @@ class EmployeeController extends Controller
             'emergency_contact' => 'nullable|string|max:50',
             'address' => 'nullable|string|max:500',
             'role' => 'required|string|max:100',
-            'department' => 'nullable|string|max:50',
+            'department' => 'nullable|string|max:80',
             'tags' => 'nullable',
             'joining_date' => 'required|date',
             'salary_type' => 'required|in:monthly,daily,hourly',
             'agreed_salary' => 'required|numeric|min:0',
-            'assigned_shift' => 'nullable|string|in:morning,evening,both',
+            'assigned_shift' => 'nullable|string|max:50',
             'held_salary_days' => 'nullable|integer|min:0|max:30',
             'held_salary_amount' => 'nullable|numeric|min:0',
             'hourly_rate' => 'nullable|numeric|min:0',
@@ -190,12 +209,12 @@ class EmployeeController extends Controller
             'emergency_contact' => 'nullable|string|max:50',
             'address' => 'nullable|string|max:500',
             'role' => 'required|string|max:100',
-            'department' => 'nullable|string|max:50',
+            'department' => 'nullable|string|max:80',
             'tags' => 'nullable',
             'joining_date' => 'required|date',
             'salary_type' => 'required|in:monthly,daily,hourly',
             'agreed_salary' => 'required|numeric|min:0',
-            'assigned_shift' => 'nullable|string|in:morning,evening,both',
+            'assigned_shift' => 'nullable|string|max:50',
             'held_salary_days' => 'nullable|integer|min:0|max:30',
             'held_salary_amount' => 'nullable|numeric|min:0',
             'hourly_rate' => 'nullable|numeric|min:0',
@@ -219,7 +238,7 @@ class EmployeeController extends Controller
             'employee_id' => 'required|exists:employees,id',
             'attendance_date' => 'required|date',
             'status' => 'required|in:present,absent,half_day,leave',
-            'shift' => 'nullable|string|in:morning,evening',
+            'shift' => 'nullable|string|max:50',
             'notes' => 'nullable|string',
         ]);
 

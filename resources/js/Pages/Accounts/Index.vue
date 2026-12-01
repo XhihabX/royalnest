@@ -4,6 +4,7 @@ import { useForm, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { Landmark, ArrowLeftRight, PlusCircle, ArrowUpRight, ArrowDownRight, CheckCircle2 } from 'lucide-vue-next';
 import { useI18n } from '@/Composables/useI18n';
+import VoiceInputButton from '@/Components/Voice/VoiceInputButton.vue';
 
 const { t } = useI18n();
 
@@ -55,6 +56,19 @@ const adjustForm = useForm({
     notes: '',
 });
 
+const handleVoiceApply = (parsed) => {
+    if (parsed.transfer_direction === 'transfer') {
+        openTransfer();
+        if (parsed.amount) transferForm.amount = parsed.amount;
+        if (parsed.note) transferForm.notes = parsed.note;
+    } else {
+        openAdjust();
+        adjustForm.type = parsed.transfer_direction === 'withdrawal' ? 'withdrawal' : 'deposit';
+        if (parsed.amount) adjustForm.amount = parsed.amount;
+        if (parsed.note) adjustForm.notes = parsed.note;
+    }
+};
+
 const openTransfer = () => {
     transferForm.reset();
     showTransferModal.value = true;
@@ -93,7 +107,13 @@ const submitAdjust = () => {
                 </p>
             </div>
 
-            <div class="flex items-center space-x-2">
+            <div class="flex flex-wrap items-center gap-2">
+                <VoiceInputButton
+                    context-type="accounts"
+                    title="অ্যাকাউন্ট ভয়েস এন্ট্রি"
+                    hint='যেমন: "ক্যাশ থেকে বিকাশে ৫০০০ টাকা ট্রান্সফার" বা "জমা ১০০০০ টাকা"'
+                    @apply="handleVoiceApply"
+                />
                 <button 
                     @click="showCreateModal = true"
                     class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-2 rounded-xl text-xs flex items-center space-x-1.5 transition cursor-pointer min-h-[40px]"

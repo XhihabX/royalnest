@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\AppOptionsService;
 use App\Services\EmployeeService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -17,6 +18,13 @@ class HandleInertiaRequests extends Middleware
 
     public function share(Request $request): array
     {
+        $options = [];
+        try {
+            $options = app(AppOptionsService::class)->all();
+        } catch (\Throwable) {
+            $options = app(AppOptionsService::class)->defaults();
+        }
+
         return [
             ...parent::share($request),
             'auth' => [
@@ -29,6 +37,7 @@ class HandleInertiaRequests extends Middleware
                     'is_visitor' => $request->user()->primary_role === 'visitor' || $request->user()->hasRole('visitor'),
                 ] : null,
             ],
+            'appOptions' => $options,
             'unmarked_staff_count' => $request->user() ? count(app(EmployeeService::class)->getMissingAttendanceAlerts(now()->toDateString())) : 0,
             'flash' => [
                 'success' => $request->session()->get('success'),

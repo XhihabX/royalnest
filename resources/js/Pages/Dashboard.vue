@@ -93,10 +93,10 @@ const handleVoiceApply = (parsed) => {
                         <span>{{ greeting }}, Royal Nest Team</span>
                     </div>
                     <h1 class="text-xl sm:text-2xl md:text-3xl font-black text-white tracking-tight flex items-center gap-2">
-                        <span>রেস্টুরেন্ট অপারেশনস ও লাভ-ক্ষতি ড্যাশবোর্ড</span>
+                        <span>রয়্যাল নেস্ট — আজকের হিসাব</span>
                     </h1>
                     <p class="text-xs sm:text-sm text-slate-300/80 mt-1 max-w-xl">
-                        স্বয়ংক্রিয় কাঁচামাল মূল্যায়ন (FIFO), মাল্টি-চ্যানেল বিক্রয় সমন্বয় এবং রিয়েল-টাইম নিট লাভ বিশ্লেষণ।
+                        দোকানের রোজকার বাজার, বিক্রি, স্টাফ হাজিরা এবং আসল লাভের সহজ হিসাব।
                     </p>
                 </div>
 
@@ -236,7 +236,7 @@ const handleVoiceApply = (parsed) => {
             <!-- Total Operating Costs Card -->
             <div class="bg-slate-900/90 border border-slate-800/80 hover:border-indigo-500/40 rounded-3xl p-5 relative overflow-hidden transition shadow-lg group">
                 <div class="flex items-center justify-between mb-3">
-                    <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">{{ t('operating_costs', 'পরিচালন ও বেতন') }}</span>
+                    <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">{{ t('operating_costs', 'দোকান খরচ ও বেতন') }}</span>
                     <div class="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400 group-hover:scale-110 transition">
                         <Receipt class="w-4 h-4" />
                     </div>
@@ -261,7 +261,7 @@ const handleVoiceApply = (parsed) => {
             >
                 <div class="flex items-center justify-between mb-3">
                     <span class="text-xs font-extrabold uppercase tracking-wider flex items-center gap-1.5" :class="(summary?.net_profit ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'">
-                        <span>{{ t('today_net_profit', 'প্রকৃত নিট লাভ (Net Profit)') }}</span>
+                        <span>{{ t('today_net_profit', 'আজকের আসল লাভ') }}</span>
                     </span>
                     <div 
                         class="w-9 h-9 rounded-xl flex items-center justify-center group-hover:scale-110 transition"
@@ -514,9 +514,9 @@ const handleVoiceApply = (parsed) => {
             <div class="flex items-center justify-between mb-4">
                 <h2 class="text-sm font-bold text-white flex items-center space-x-2">
                     <Clock class="w-4 h-4 text-slate-400" />
-                    <span>সাম্প্রতিক পারপেচুয়াল স্টক মুভমেন্ট</span>
+                    <span>সম্প্রতি মাল আসা-যাওয়ার হিসাব</span>
                 </h2>
-                <Link href="/ledger" class="text-xs text-amber-400 hover:text-amber-300 font-bold">সম্পূর্ণ লেজার</Link>
+                <Link href="/ledger" class="text-xs text-amber-400 hover:text-amber-300 font-bold">সব হিসাব দেখুন</Link>
             </div>
 
             <div class="overflow-x-auto">

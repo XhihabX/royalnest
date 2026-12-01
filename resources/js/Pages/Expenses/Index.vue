@@ -1,12 +1,26 @@
 <script setup>
-import { ref } from 'vue';
-import { useForm, router } from '@inertiajs/vue3';
+import { ref, computed } from 'vue';
+import { useForm, router, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { Receipt, Plus, Ban } from 'lucide-vue-next';
 import { useI18n } from '@/Composables/useI18n';
 import VoiceInputButton from '@/Components/Voice/VoiceInputButton.vue';
+import VoiceField from '@/Components/Voice/VoiceField.vue';
+import QuickAddOption from '@/Components/QuickAddOption.vue';
 
 const { t } = useI18n();
+const page = usePage();
+const expenseCategories = computed(() => page.props.appOptions?.expense_categories || [
+    { value: 'electricity', label: 'বিদ্যুৎ বিল' },
+    { value: 'gas', label: 'গ্যাস বিল' },
+    { value: 'water', label: 'পানির বিল' },
+    { value: 'rent', label: 'দোকান ভাড়া' },
+    { value: 'transport', label: 'যাতায়াত / ভাড়া' },
+    { value: 'repairs', label: 'মেরামত / ঠিকঠাক' },
+    { value: 'cleaning', label: 'ক্লিনিং খরচ' },
+    { value: 'marketing', label: 'প্রচার / মার্কেটিং' },
+    { value: 'other', label: 'অন্যান্য খরচ' },
+]);
 
 const props = defineProps({
     expenses: Array,
@@ -149,67 +163,71 @@ const submit = () => {
                     </div>
 
                     <div>
-                        <label class="block text-slate-300 font-medium mb-1">Expense Category *</label>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="block text-slate-300 font-medium">কীসের খরচ *</label>
+                            <QuickAddOption group="expense_categories" button-label="নতুন খাত" placeholder="নতুন খরচের খাত..." />
+                        </div>
                         <select 
                             v-model="form.category" 
                             required
                             class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white focus:border-amber-500 focus:outline-none"
                         >
-                            <option value="electricity">Electricity / DESCO</option>
-                            <option value="gas">Gas / Titas</option>
-                            <option value="water">Water / WASA</option>
-                            <option value="rent">Restaurant Rent</option>
-                            <option value="transport">Transport & Conveyance</option>
-                            <option value="repairs">Repairs & Maintenance</option>
-                            <option value="cleaning">Cleaning & Hygiene</option>
-                            <option value="marketing">Marketing & Promotion</option>
-                            <option value="other">Other Operating Expense</option>
+                            <option v-for="c in expenseCategories" :key="c.value" :value="c.value">{{ c.label }}</option>
                         </select>
                     </div>
 
                     <div>
-                        <label class="block text-slate-300 font-medium mb-1">Amount (৳) *</label>
-                        <input 
-                            type="number" 
-                            step="0.01" 
-                            v-model="form.amount" 
-                            required
-                            placeholder="0.00"
-                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white font-mono font-bold focus:border-amber-500 focus:outline-none"
-                        />
+                        <label class="block text-slate-300 font-medium mb-1">কত টাকা (৳) *</label>
+                        <div class="flex items-center gap-1.5">
+                            <input 
+                                type="number" 
+                                step="0.01" 
+                                v-model="form.amount" 
+                                required
+                                placeholder="0.00"
+                                class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white font-mono font-bold focus:border-amber-500 focus:outline-none"
+                            />
+                            <VoiceField v-model="form.amount" mode="number" title="টাকা বলুন" />
+                        </div>
                     </div>
 
                     <div>
-                        <label class="block text-slate-300 font-medium mb-1">Payee / Vendor</label>
-                        <input 
-                            type="text" 
-                            v-model="form.payee" 
-                            placeholder="e.g. Building Landlord, Electrician"
-                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white focus:border-amber-500 focus:outline-none"
-                        />
+                        <label class="block text-slate-300 font-medium mb-1">কাকে দিয়েছেন</label>
+                        <div class="flex items-center gap-1.5">
+                            <input 
+                                type="text" 
+                                v-model="form.payee" 
+                                placeholder="যেমন: বাড়িওয়ালা, মিস্ত্রি"
+                                class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white focus:border-amber-500 focus:outline-none"
+                            />
+                            <VoiceField v-model="form.payee" title="নাম বলুন" />
+                        </div>
                     </div>
 
                     <div>
-                        <label class="block text-slate-300 font-medium mb-1">Paid From Account</label>
+                        <label class="block text-slate-300 font-medium mb-1">কোন অ্যাকাউন্ট থেকে</label>
                         <select 
                             v-model="form.payment_account_id" 
                             class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white focus:border-amber-500 focus:outline-none"
                         >
-                            <option value="">None / External</option>
+                            <option value="">অন্য উৎস / বাইরে থেকে</option>
                             <option v-for="a in accounts" :key="a.id" :value="a.id">
-                                {{ a.name }} (Available: ৳{{ a.current_balance }})
+                                {{ a.name }} (জমা: ৳{{ a.current_balance }})
                             </option>
                         </select>
                     </div>
 
                     <div>
-                        <label class="block text-slate-300 font-medium mb-1">Notes</label>
-                        <input 
-                            type="text" 
-                            v-model="form.notes" 
-                            placeholder="e.g. October monthly electricity bill"
-                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white focus:border-amber-500 focus:outline-none"
-                        />
+                        <label class="block text-slate-300 font-medium mb-1">নোট</label>
+                        <div class="flex items-center gap-1.5">
+                            <input 
+                                type="text" 
+                                v-model="form.notes" 
+                                placeholder="যেমন: এই মাসের বিদ্যুৎ বিল"
+                                class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white focus:border-amber-500 focus:outline-none"
+                            />
+                            <VoiceField v-model="form.notes" title="নোট বলুন" />
+                        </div>
                     </div>
 
                     <div class="flex items-center justify-end space-x-3 pt-4 border-t border-slate-800">

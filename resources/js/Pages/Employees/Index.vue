@@ -1,14 +1,16 @@
 <script setup>
-import { ref } from 'vue';
-import { Head, Link, useForm, router } from '@inertiajs/vue3';
+import { ref, computed } from 'vue';
+import { Head, Link, useForm, router, usePage } from '@inertiajs/vue3';
 import AppLayout from '../../Layouts/AppLayout.vue';
 import CameraCapture from '../../Components/CameraCapture.vue';
+import VoiceInputButton from '@/Components/Voice/VoiceInputButton.vue';
+import VoiceField from '@/Components/Voice/VoiceField.vue';
+import QuickAddOption from '@/Components/QuickAddOption.vue';
 import { 
     Users, 
     Plus, 
     CalendarCheck, 
     DollarSign, 
-    Calendar, 
     Search, 
     Phone, 
     Camera, 
@@ -20,24 +22,47 @@ import {
     Clock, 
     Send,
     Lock,
-    ShieldAlert,
-    ChefHat,
-    ArrowUpRight
+    ArrowUpRight,
+    Pencil,
+    Trash2,
+    Sliders
 } from 'lucide-vue-next';
-import { useI18n } from '../../Composables/useI18n';
-import VoiceInputButton from '@/Components/Voice/VoiceInputButton.vue';
 
 const props = defineProps({
     employees: Array,
     accounts: Array,
     stats: Object,
     missingAlerts: { type: Array, default: () => [] },
+    payrollSummary: { type: Object, default: () => ({ rows: [], totals: {} }) },
     selectedDate: String,
+    selectedMonth: String,
     nextEmployeeId: String,
     filters: Object,
 });
 
-const { t } = useI18n();
+const page = usePage();
+const appOptions = computed(() => page.props.appOptions || {});
+const staffRoles = computed(() => appOptions.value.staff_roles || ['হেড কুক / শেফ', 'কিচেন হেল্পার', 'ওয়েটার', 'ক্যাশিয়ার', 'ক্লিনার', 'ম্যানেজার']);
+const staffDepartments = computed(() => appOptions.value.staff_departments || [
+    { value: 'kitchen', label: 'কিচেন / রান্নাঘর', icon: '🍳' },
+    { value: 'service', label: 'সার্ভিস / ওয়েটার', icon: '🛎️' },
+    { value: 'cleaning', label: 'ক্লিনিং', icon: '🧹' },
+    { value: 'cashier', label: 'ক্যাশ কাউন্টার', icon: '💵' },
+    { value: 'management', label: 'ম্যানেজমেন্ট', icon: '👔' },
+]);
+const staffShifts = computed(() => appOptions.value.staff_shifts || [
+    { value: 'morning', label: 'সকাল শিফট' },
+    { value: 'evening', label: 'বিকাল / রাত শিফট' },
+    { value: 'both', label: 'দুই শিফট / ফুল ডে' },
+]);
+
+const payrollByEmpId = computed(() => {
+    const map = {};
+    for (const row of (props.payrollSummary?.rows || [])) {
+        map[row.id] = row;
+    }
+    return map;
+});
 
 const search = ref(props.filters?.search || '');
 const status = ref(props.filters?.status || 'active');
@@ -45,18 +70,84 @@ const department = ref(props.filters?.department || 'all');
 const currentDate = ref(props.selectedDate);
 
 const showEmployeeModal = ref(false);
+const editingEmployeeId = ref(null);
 const showCameraModal = ref(false);
 const cameraTarget = ref('photo');
 const showImageModal = ref(false);
 const viewImageUrl = ref('');
+const viewImageTitle = ref('');
 
-const handleVoiceApply = (parsed) => {
-    if (parsed.item_name) empForm.name = parsed.item_name;
-    if (parsed.amount) empForm.agreed_salary = parsed.amount;
-    if (parsed.shift) empForm.assigned_shift = parsed.shift;
+const empForm = useForm({
+    employee_id: props.nextEmployeeId,
+    name: '',
+    phone: '',
+    alternative_phone: '',
+    nid_number: '',
+    emergency_contact: '',
+    address: '',
+    role: '',
+    department: 'kitchen',
+    tags: '',
+    joining_date: new Date().toISOString().split('T')[0],
+    salary_type: 'monthly',
+    agreed_salary: '',
+    assigned_shift: 'morning',
+    held_salary_days: 0,
+    held_salary_amount: 0,
+    initial_advance: 0,
+    payment_account_id: props.accounts?.length > 0 ? props.accounts[0].id : '',
+    hourly_rate: '',
+    status: 'active',
+    notes: '',
+    photo: null,
+    nid_photo: null,
+});
+
+const openAddModal = () => {
+    editingEmployeeId.value = null;
+    empForm.reset();
+    empForm.employee_id = props.nextEmployeeId;
+    empForm.department = staffDepartments.value[0]?.value || 'kitchen';
+    empForm.assigned_shift = staffShifts.value[0]?.value || 'morning';
+    empForm.joining_date = new Date().toISOString().split('T')[0];
+    empForm.payment_account_id = props.accounts?.length > 0 ? props.accounts[0].id : '';
     showEmployeeModal.value = true;
 };
-const viewImageTitle = ref('');
+
+const openEditModal = (emp) => {
+    editingEmployeeId.value = emp.id;
+    empForm.employee_id = emp.employee_id || '';
+    empForm.name = emp.name || '';
+    empForm.phone = emp.phone || '';
+    empForm.alternative_phone = emp.alternative_phone || '';
+    empForm.nid_number = emp.nid_number || '';
+    empForm.emergency_contact = emp.emergency_contact || '';
+    empForm.address = emp.address || '';
+    empForm.role = emp.role || '';
+    empForm.department = emp.department || 'kitchen';
+    empForm.tags = emp.tags || '';
+    empForm.joining_date = emp.joining_date || new Date().toISOString().split('T')[0];
+    empForm.salary_type = emp.salary_type || 'monthly';
+    empForm.agreed_salary = emp.agreed_salary || '';
+    empForm.assigned_shift = emp.assigned_shift || 'morning';
+    empForm.held_salary_days = emp.held_salary_days || 0;
+    empForm.held_salary_amount = emp.held_salary_amount || 0;
+    empForm.initial_advance = 0;
+    empForm.status = emp.status || 'active';
+    empForm.notes = emp.notes || '';
+    empForm.photo = null;
+    empForm.nid_photo = null;
+    showEmployeeModal.value = true;
+};
+
+const handleVoiceApply = (parsed) => {
+    openAddModal();
+    if (parsed.item_name) empForm.name = parsed.item_name;
+    if (parsed.role) empForm.role = parsed.role;
+    if (parsed.phone) empForm.phone = parsed.phone;
+    if (parsed.amount) empForm.agreed_salary = parsed.amount;
+    if (parsed.shift) empForm.assigned_shift = parsed.shift;
+};
 
 const applyFilters = () => {
     router.get('/employees', {
@@ -75,32 +166,6 @@ const selectDepartment = (dept) => {
 const onDateChange = () => {
     applyFilters();
 };
-
-const empForm = useForm({
-    employee_id: props.nextEmployeeId,
-    name: '',
-    phone: '',
-    alternative_phone: '',
-    nid_number: '',
-    emergency_contact: '',
-    address: '',
-    role: '',
-    department: 'kitchen',
-    tags: '',
-    joining_date: new Date().toISOString().split('T')[0],
-    salary_type: 'monthly',
-    agreed_salary: '',
-    assigned_shift: 'morning',
-    held_salary_days: 3,
-    held_salary_amount: 0,
-    initial_advance: 0,
-    payment_account_id: props.accounts.length > 0 ? props.accounts[0].id : '',
-    hourly_rate: '',
-    status: 'active',
-    notes: '',
-    photo: null,
-    nid_photo: null,
-});
 
 const openCamera = (target) => {
     cameraTarget.value = target;
@@ -121,12 +186,17 @@ const viewFullImage = (url, title) => {
     showImageModal.value = true;
 };
 
-const markAttendance = (empId, st, shift = null) => {
+const markAttendance = (emp, st, explicitShift = null) => {
+    const empId = typeof emp === 'object' ? emp.id : emp;
+    let shiftToUse = explicitShift;
+    if (!shiftToUse && typeof emp === 'object') {
+        shiftToUse = emp.assigned_shift === 'both' ? 'morning' : (emp.assigned_shift || 'morning');
+    }
     router.post('/employees/attendance', {
         employee_id: empId,
         attendance_date: currentDate.value,
         status: st,
-        shift: shift,
+        shift: shiftToUse,
     }, { preserveScroll: true });
 };
 
@@ -137,256 +207,223 @@ const getAttendanceStatus = (emp) => {
     return 'none';
 };
 
+const deleteEmployee = (emp) => {
+    if (!confirm(`"${emp.name}" কে তালিকা থেকে বাদ দেবেন? (পরে Recycle Bin থেকে ফেরত আনা যাবে)`)) return;
+    router.delete(`/employees/${emp.id}`, { preserveScroll: true });
+};
+
 const submitEmployee = () => {
-    empForm.post('/employees', {
-        onSuccess: () => {
-            showEmployeeModal.value = false;
-            empForm.reset();
-        }
-    });
+    if (editingEmployeeId.value) {
+        empForm.put(`/employees/${editingEmployeeId.value}`, {
+            onSuccess: () => {
+                showEmployeeModal.value = false;
+                editingEmployeeId.value = null;
+                empForm.reset();
+            },
+        });
+    } else {
+        empForm.post('/employees', {
+            onSuccess: () => {
+                showEmployeeModal.value = false;
+                empForm.reset();
+            },
+        });
+    }
+};
+
+const getDeptLabel = (val) => {
+    const found = staffDepartments.value.find(d => d.value === val);
+    return found ? `${found.icon || ''} ${found.label}` : val;
+};
+
+const getShiftLabel = (val) => {
+    const found = staffShifts.value.find(s => s.value === val);
+    return found ? found.label : val;
 };
 </script>
 
 <template>
-    <AppLayout title="Staff & Payroll">
-        <Head :title="t('employees', 'Staff & Payroll') + ' — Royal Nest'" />
+    <AppLayout title="স্টাফ ও বেতন">
+        <Head title="স্টাফ, হাজিরা ও বেতন — Royal Nest" />
 
         <div class="space-y-6">
             <!-- Header -->
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-800 pb-4">
                 <div>
-                    <h1 class="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2.5">
+                    <h1 class="text-xl sm:text-2xl font-black text-white tracking-tight flex items-center gap-2.5">
                         <Users class="w-6 h-6 text-amber-500" />
-                        <span>{{ t('staff_directory', 'Staff Directory & Payroll') }}</span>
+                        <span>স্টাফ, হাজিরা ও বেতন হিসাব</span>
                     </h1>
                     <p class="text-xs text-slate-400 mt-1">
-                        Employee profiles, camera photo/NID capture, attendance tracking, held security salary, and advances.
+                        স্টাফদের প্রোফাইল, রোজকার হাজিরা, কে কয়দিন কাজ করেছে, কত পেয়েছে ও কত বাকি — সব এখান থেকে দেখুন। (স্টাফদের কোনো লগইন লাগবে না)
                     </p>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2">
                     <VoiceInputButton
                         context-type="employees"
-                        title="কর্মী ভয়েস টাইপিং"
-                        hint='যেমন: "করিম, কিচেন শেফ, বেতন ১২০০০ টাকা"'
+                        title="মুখে বলে স্টাফ যোগ করুন"
+                        hint='যেমন: "করিম, শেফ, ফোন ০১৭১২৩৪৫৬৭৮, বেতন ১৫০০০ টাকা"'
                         @apply="handleVoiceApply"
                     />
 
                     <Link
                         href="/employees/attendance/bulk"
-                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition shadow active:scale-95 min-h-[40px]"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition shadow active:scale-95 min-h-[40px]"
                     >
                         <CalendarCheck class="w-4 h-4 text-emerald-400" />
-                        <span>{{ t('bulk_attendance', 'Bulk Attendance Entry') }}</span>
+                        <span>আজকের হাজিরা</span>
+                    </Link>
+
+                    <Link
+                        href="/employees/payroll"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 text-xs font-bold transition shadow active:scale-95 min-h-[40px]"
+                    >
+                        <DollarSign class="w-4 h-4 text-amber-400" />
+                        <span>মাসিক বেতন রিপোর্ট</span>
                     </Link>
 
                     <button
                         type="button"
-                        @click="showEmployeeModal = true"
-                        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-semibold text-xs shadow-lg shadow-amber-950 transition active:scale-95 shrink-0 cursor-pointer min-h-[40px]"
+                        @click="openAddModal"
+                        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs shadow-lg shadow-amber-500/15 transition active:scale-95 shrink-0 cursor-pointer min-h-[40px]"
                     >
                         <Plus class="w-4 h-4" />
-                        <span>{{ t('add_employee', 'Add Staff Member') }}</span>
+                        <span>নতুন স্টাফ</span>
                     </button>
                 </div>
             </div>
 
-            <!-- Attendance Missing Reminder Banner -->
-            <div 
-                v-if="stats.unmarked_today > 0" 
-                class="bg-gradient-to-r from-amber-950/90 via-slate-900 to-amber-950/90 border border-amber-500/50 rounded-2xl p-4 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in"
-            >
-                <div class="flex items-center space-x-3">
-                    <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
-                        <Clock class="w-5 h-5 animate-pulse" />
-                    </div>
-                    <div>
-                        <h3 class="text-xs sm:text-sm font-bold text-white">
-                            {{ stats.unmarked_today }} জন কর্মীর আজকের হাজিরা এখনো এন্ট্রি করা হয়নি!
-                        </h3>
-                        <p class="text-[11px] text-amber-200/80 mt-0.5">
-                            দৈনিক সঠিক লাভ-ক্ষতি ও সঠিক বেতন নির্ধারণের জন্য প্রতিদিন কর্মীদের হাজিরা প্রদান আবশ্যক।
-                        </p>
-                    </div>
-                </div>
-
-                <Link
-                    href="/employees/attendance/bulk"
-                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition shadow shrink-0 active:scale-95"
-                >
-                    <span>এখনই হাজিরা দিন</span>
-                    <ArrowUpRight class="w-4 h-4" />
-                </Link>
-            </div>
-
             <!-- Stats Bar -->
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-                <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3 sm:p-4 flex items-center justify-between">
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 flex items-center justify-between">
                     <div>
-                        <span class="text-xs font-medium text-slate-400 block">Total Staff</span>
-                        <span class="text-xl sm:text-2xl font-bold text-slate-100 mt-0.5 block">{{ stats.total_staff }}</span>
+                        <span class="text-xs font-medium text-slate-400 block">চালু স্টাফ</span>
+                        <span class="text-xl sm:text-2xl font-black font-mono text-emerald-400 mt-0.5 block">{{ stats.active_staff }} জন</span>
                     </div>
-                    <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
-                        <Users class="w-5 h-5" />
-                    </div>
-                </div>
-
-                <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3 sm:p-4 flex items-center justify-between">
-                    <div>
-                        <span class="text-xs font-medium text-emerald-400 block">Active Employees</span>
-                        <span class="text-xl sm:text-2xl font-bold font-mono text-emerald-400 mt-0.5 block">{{ stats.active_staff }}</span>
-                    </div>
-                    <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
                         <CheckCircle2 class="w-5 h-5" />
                     </div>
                 </div>
 
-                <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3 sm:p-4 flex items-center justify-between">
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 flex items-center justify-between">
                     <div>
-                        <span class="text-xs font-medium text-amber-400 block">Pending Attendance</span>
-                        <span class="text-xl sm:text-2xl font-bold font-mono text-amber-400 mt-0.5 block">{{ stats.unmarked_today }}</span>
+                        <span class="text-xs font-medium text-amber-400 block">আজ হাজিরা বাকি</span>
+                        <span class="text-xl sm:text-2xl font-black font-mono text-amber-400 mt-0.5 block">{{ stats.unmarked_today }} টি</span>
                     </div>
-                    <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
+                    <div class="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
                         <Clock class="w-5 h-5" />
                     </div>
                 </div>
 
-                <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3 sm:p-4 flex items-center justify-between">
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 flex items-center justify-between">
                     <div>
-                        <span class="text-xs font-medium text-rose-400 block">Staff Advances Due</span>
-                        <span class="text-xl sm:text-2xl font-bold font-mono text-rose-400 mt-0.5 block">৳ {{ stats.total_advances.toLocaleString() }}</span>
+                        <span class="text-xs font-medium text-rose-400 block">এই মাসে বাকি বেতন</span>
+                        <span class="text-xl sm:text-2xl font-black font-mono text-rose-400 mt-0.5 block">৳ {{ Number(payrollSummary?.totals?.total_due || 0).toLocaleString() }}</span>
                     </div>
-                    <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400">
+                    <div class="w-9 h-9 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400">
+                        <DollarSign class="w-5 h-5" />
+                    </div>
+                </div>
+
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 flex items-center justify-between">
+                    <div>
+                        <span class="text-xs font-medium text-amber-300 block">মোট অ্যাডভান্স বাকি</span>
+                        <span class="text-xl sm:text-2xl font-black font-mono text-amber-300 mt-0.5 block">৳ {{ Number(stats.total_advances || 0).toLocaleString() }}</span>
+                    </div>
+                    <div class="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
                         <Send class="w-5 h-5" />
                     </div>
                 </div>
             </div>
 
-            <!-- Department Category Filter Tabs (Pills) -->
-            <div class="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-                <button
-                    type="button"
-                    @click="selectDepartment('all')"
-                    :class="[
-                        'px-3.5 py-1.5 rounded-xl text-xs font-semibold transition shrink-0 cursor-pointer',
-                        department === 'all' 
-                            ? 'bg-amber-500 text-slate-950 shadow-md font-bold' 
-                            : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white'
-                    ]"
+            <!-- Dynamic Department Filter Tabs + Quick Customize Link -->
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+                    <button
+                        type="button"
+                        @click="selectDepartment('all')"
+                        :class="[
+                            'px-3.5 py-1.5 rounded-xl text-xs font-bold transition shrink-0 cursor-pointer',
+                            department === 'all' ? 'bg-amber-500 text-slate-950 shadow-md' : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white'
+                        ]"
+                    >
+                        সবাই
+                    </button>
+                    <button
+                        v-for="dept in staffDepartments"
+                        :key="dept.value"
+                        type="button"
+                        @click="selectDepartment(dept.value)"
+                        :class="[
+                            'px-3.5 py-1.5 rounded-xl text-xs font-bold transition shrink-0 cursor-pointer',
+                            department === dept.value ? 'bg-amber-500 text-slate-950 shadow-md' : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white'
+                        ]"
+                    >
+                        {{ dept.icon }} {{ dept.label }}
+                    </button>
+                </div>
+
+                <Link
+                    href="/settings"
+                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-[11px] font-bold text-amber-400 transition shrink-0"
                 >
-                    {{ t('dept_all', 'সব বিভাগ (All)') }}
-                </button>
-                <button
-                    type="button"
-                    @click="selectDepartment('kitchen')"
-                    :class="[
-                        'px-3.5 py-1.5 rounded-xl text-xs font-semibold transition shrink-0 cursor-pointer',
-                        department === 'kitchen' 
-                            ? 'bg-amber-500 text-slate-950 shadow-md font-bold' 
-                            : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white'
-                    ]"
-                >
-                    🍳 {{ t('dept_kitchen', 'বাবুর্চি / রান্নাঘর (Kitchen)') }}
-                </button>
-                <button
-                    type="button"
-                    @click="selectDepartment('service')"
-                    :class="[
-                        'px-3.5 py-1.5 rounded-xl text-xs font-semibold transition shrink-0 cursor-pointer',
-                        department === 'service' 
-                            ? 'bg-amber-500 text-slate-950 shadow-md font-bold' 
-                            : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white'
-                    ]"
-                >
-                    🛎️ {{ t('dept_service', 'পরিবেশন / ওয়েটার (Service)') }}
-                </button>
-                <button
-                    type="button"
-                    @click="selectDepartment('cleaning')"
-                    :class="[
-                        'px-3.5 py-1.5 rounded-xl text-xs font-semibold transition shrink-0 cursor-pointer',
-                        department === 'cleaning' 
-                            ? 'bg-amber-500 text-slate-950 shadow-md font-bold' 
-                            : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white'
-                    ]"
-                >
-                    🧹 {{ t('dept_cleaning', 'পরিচ্ছন্নতা কর্মী (Cleaning)') }}
-                </button>
-                <button
-                    type="button"
-                    @click="selectDepartment('cashier')"
-                    :class="[
-                        'px-3.5 py-1.5 rounded-xl text-xs font-semibold transition shrink-0 cursor-pointer',
-                        department === 'cashier' 
-                            ? 'bg-amber-500 text-slate-950 shadow-md font-bold' 
-                            : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white'
-                    ]"
-                >
-                    💵 {{ t('dept_cashier', 'ক্যাশিয়ার (Cashier)') }}
-                </button>
-                <button
-                    type="button"
-                    @click="selectDepartment('management')"
-                    :class="[
-                        'px-3.5 py-1.5 rounded-xl text-xs font-semibold transition shrink-0 cursor-pointer',
-                        department === 'management' 
-                            ? 'bg-amber-500 text-slate-950 shadow-md font-bold' 
-                            : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white'
-                    ]"
-                >
-                    👔 {{ t('dept_management', 'ম্যানেজমেন্ট (Management)') }}
-                </button>
+                    <Sliders class="w-3.5 h-3.5" />
+                    <span>পদবী / বিভাগ কাস্টমাইজ করুন</span>
+                </Link>
             </div>
 
             <!-- Search & Date Filter Bar -->
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div class="flex flex-wrap items-center gap-3 flex-1">
-                    <div class="relative flex-1 max-w-xs">
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="relative flex-1 min-w-[200px] max-w-sm flex items-center gap-1.5">
+                    <div class="relative flex-1">
                         <Search class="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                         <input
                             v-model="search"
                             @input="applyFilters"
                             type="text"
-                            :placeholder="t('search', 'Search staff name, ID, phone...')"
+                            placeholder="নাম, আইডি বা ফোন খুঁজুন..."
                             class="w-full bg-slate-900 border border-slate-800 rounded-xl pl-10 pr-3 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-amber-500"
                         />
                     </div>
+                    <VoiceField v-model="search" @spoken="applyFilters" title="নাম বলে খুঁজুন" />
+                </div>
 
-                    <select
-                        v-model="status"
-                        @change="applyFilters"
-                        class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-300 focus:outline-none focus:border-amber-500"
-                    >
-                        <option value="all">All Statuses</option>
-                        <option value="active">Active Staff</option>
-                        <option value="on_leave">On Leave</option>
-                        <option value="inactive">Inactive</option>
-                        <option value="archived">Archived</option>
-                    </select>
+                <select
+                    v-model="status"
+                    @change="applyFilters"
+                    class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-300 focus:outline-none focus:border-amber-500"
+                >
+                    <option value="all">সব অবস্থা</option>
+                    <option value="active">চালু স্টাফ</option>
+                    <option value="on_leave">ছুটিতে</option>
+                    <option value="inactive">বন্ধ</option>
+                    <option value="archived">পুরনো</option>
+                </select>
 
-                    <div class="flex items-center bg-slate-900 border border-slate-800 rounded-xl px-3 py-1.5 text-xs">
-                        <span class="text-slate-400 mr-2 font-medium">{{ t('attendance', 'Date') }}:</span>
-                        <input
-                            v-model="currentDate"
-                            @change="onDateChange"
-                            type="date"
-                            class="bg-transparent text-amber-400 font-mono focus:outline-none cursor-pointer"
-                        />
-                    </div>
+                <div class="flex items-center bg-slate-900 border border-slate-800 rounded-xl px-3 py-1.5 text-xs">
+                    <span class="text-slate-400 mr-2 font-medium">হাজিরার তারিখ:</span>
+                    <input
+                        v-model="currentDate"
+                        @change="onDateChange"
+                        type="date"
+                        class="bg-transparent text-amber-400 font-mono font-bold focus:outline-none cursor-pointer"
+                    />
                 </div>
             </div>
 
-            <!-- Missing Attendance Shifts Alert Banner -->
+            <!-- Missing Attendance Alerts (1-Tap Clear!) -->
             <div v-if="missingAlerts && missingAlerts.length > 0" class="bg-amber-500/10 border border-amber-500/40 rounded-2xl p-4 space-y-3">
                 <div class="flex items-center justify-between">
                     <div class="flex items-center gap-2">
                         <AlertCircle class="w-5 h-5 text-amber-400 shrink-0" />
                         <h3 class="text-xs sm:text-sm font-bold text-amber-200">
-                            {{ missingAlerts.length }} Unmarked Staff Shifts Today ({{ currentDate }})
+                            আজ ({{ currentDate }}) {{ missingAlerts.length }}টি শিফটের হাজিরা বাকি আছে
                         </h3>
                     </div>
-                    <Link href="/employees/attendance/bulk" class="text-xs font-bold text-amber-400 hover:underline">
-                        Open Bulk Attendance →
+                    <Link href="/employees/attendance/bulk" class="text-xs font-bold text-amber-400 hover:underline flex items-center gap-1">
+                        <span>একসাথে দিন</span>
+                        <ArrowUpRight class="w-3.5 h-3.5" />
                     </Link>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
@@ -401,67 +438,40 @@ const submitEmployee = () => {
                             <span class="text-[10px] text-slate-500 block">{{ alert.role }}</span>
                         </div>
                         <div class="flex items-center gap-1">
-                            <button
-                                type="button"
-                                @click="markAttendance(alert.employee_id, 'present', alert.missing_shift)"
-                                class="px-2 py-1 rounded bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 font-bold text-[11px] transition cursor-pointer"
-                                title="Mark Present"
-                            >
-                                Present
-                            </button>
-                            <button
-                                type="button"
-                                @click="markAttendance(alert.employee_id, 'half_day', alert.missing_shift)"
-                                class="px-2 py-1 rounded bg-amber-500/20 text-amber-400 hover:bg-amber-500/30 font-bold text-[11px] transition cursor-pointer"
-                                title="Mark Half-Day"
-                            >
-                                Half
-                            </button>
-                            <button
-                                type="button"
-                                @click="markAttendance(alert.employee_id, 'absent', alert.missing_shift)"
-                                class="px-2 py-1 rounded bg-rose-500/20 text-rose-400 hover:bg-rose-500/30 font-bold text-[11px] transition cursor-pointer"
-                                title="Mark Absent"
-                            >
-                                Absent
-                            </button>
+                            <button type="button" @click="markAttendance(alert.employee_id, 'present', alert.missing_shift)" class="px-2 py-1 rounded bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 font-bold text-[11px] transition cursor-pointer">আছে</button>
+                            <button type="button" @click="markAttendance(alert.employee_id, 'half_day', alert.missing_shift)" class="px-2 py-1 rounded bg-amber-500/20 text-amber-400 hover:bg-amber-500/30 font-bold text-[11px] transition cursor-pointer">হাফ</button>
+                            <button type="button" @click="markAttendance(alert.employee_id, 'absent', alert.missing_shift)" class="px-2 py-1 rounded bg-rose-500/20 text-rose-400 hover:bg-rose-500/30 font-bold text-[11px] transition cursor-pointer">আসেনি</button>
                         </div>
                     </div>
                 </div>
             </div>
 
             <!-- Staff Directory Table -->
-            <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl overflow-hidden shadow-md">
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-xs sm:text-sm text-slate-300">
-                        <thead class="bg-slate-950/70 border-b border-slate-800 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                        <thead class="bg-slate-950/70 border-b border-slate-800 text-[11px] font-bold text-slate-400">
                             <tr>
-                                <th class="px-5 py-3.5">{{ t('staff_name', 'Employee Profile') }}</th>
-                                <th class="px-4 py-3.5">{{ t('phone', 'Phone & NID') }}</th>
-                                <th class="px-4 py-3.5">বিভাগ ও জামানত</th>
-                                <th class="px-4 py-3.5 text-right">{{ t('agreed_salary', 'Agreed Salary') }}</th>
-                                <th class="px-4 py-3.5 text-center">{{ t('attendance', 'Today Attendance') }}</th>
-                                <th class="px-5 py-3.5 text-right">{{ t('actions', 'Actions') }}</th>
+                                <th class="px-4 py-3.5">স্টাফ</th>
+                                <th class="px-3 py-3.5">পদবী ও শিফট</th>
+                                <th class="px-3 py-3.5 text-right">বেতন ও এই মাসের হিসাব</th>
+                                <th class="px-3 py-3.5 text-center">আজকের হাজিরা</th>
+                                <th class="px-4 py-3.5 text-right">কাজ</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-800/60">
                             <tr v-for="emp in employees" :key="emp.id" class="hover:bg-slate-800/40 transition">
-                                <td class="px-5 py-4">
+                                <td class="px-4 py-3.5">
                                     <div class="flex items-center gap-3">
-                                        <!-- Photo Avatar -->
                                         <div
-                                            @click="emp.photo_url ? viewFullImage(emp.photo_url, emp.name + ' — Staff Photo') : null"
-                                            :class="[
-                                                'w-11 h-11 rounded-full border border-slate-700 overflow-hidden flex items-center justify-center bg-slate-800 shrink-0 shadow-sm',
-                                                emp.photo_url ? 'cursor-pointer hover:border-amber-400' : ''
-                                            ]"
+                                            @click="emp.photo_url ? viewFullImage(emp.photo_url, emp.name) : null"
+                                            :class="['w-10 h-10 rounded-full border border-slate-700 overflow-hidden flex items-center justify-center bg-slate-800 shrink-0', emp.photo_url ? 'cursor-pointer hover:border-amber-400' : '']"
                                         >
                                             <img v-if="emp.photo_url" :src="emp.photo_url" :alt="emp.name" class="w-full h-full object-cover" />
                                             <span v-else class="text-xs font-bold text-amber-400">
                                                 {{ emp.name.split(' ').map(n => n[0]).slice(0, 2).join('') }}
                                             </span>
                                         </div>
-
                                         <div>
                                             <div class="font-bold text-slate-100 flex items-center gap-1.5 text-sm">
                                                 <Link :href="`/employees/${emp.id}/profile`" class="hover:text-amber-400 hover:underline">
@@ -471,112 +481,94 @@ const submitEmployee = () => {
                                                     {{ emp.employee_id || ('EMP-' + emp.id) }}
                                                 </span>
                                             </div>
-                                            <div class="text-[11px] text-slate-400 mt-0.5">
-                                                Joined: {{ emp.joining_date }}
+                                            <div class="flex items-center gap-2 mt-0.5 text-[11px] text-slate-400">
+                                                <a v-if="emp.phone" :href="'tel:' + emp.phone" class="font-mono text-amber-400/90 hover:underline flex items-center gap-1">
+                                                    <Phone class="w-3 h-3" />{{ emp.phone }}
+                                                </a>
+                                                <button
+                                                    v-if="emp.nid_photo_url"
+                                                    type="button"
+                                                    @click="viewFullImage(emp.nid_photo_url, emp.name + ' — NID')"
+                                                    class="text-[10px] px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30 cursor-pointer"
+                                                >
+                                                    NID
+                                                </button>
                                             </div>
                                         </div>
                                     </div>
                                 </td>
-                                <td class="px-4 py-4">
-                                    <div v-if="emp.phone" class="font-mono text-amber-400 text-xs flex items-center gap-1">
-                                        <Phone class="w-3 h-3 text-slate-500" />
-                                        <a :href="'tel:' + emp.phone" class="hover:underline">{{ emp.phone }}</a>
-                                    </div>
-                                    <div class="flex items-center gap-2 mt-1">
-                                        <span v-if="emp.nid_number" class="text-[11px] text-slate-400 font-mono">NID: {{ emp.nid_number }}</span>
-                                        <button
-                                            v-if="emp.nid_photo_url"
-                                            type="button"
-                                            @click="viewFullImage(emp.nid_photo_url, emp.name + ' — NID Card Photo')"
-                                            class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30 hover:bg-amber-500/20 transition flex items-center gap-1"
-                                            title="View NID Card"
-                                        >
-                                            <IdCard class="w-3 h-3" />
-                                            <span>NID</span>
-                                        </button>
-                                    </div>
-                                </td>
-                                <td class="px-4 py-4">
-                                    <div class="flex flex-wrap items-center gap-1">
-                                        <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-200 border border-slate-700 capitalize">
-                                            {{ emp.department || emp.role }}
+
+                                <td class="px-3 py-3.5">
+                                    <span class="font-bold text-slate-200 block text-xs">{{ emp.role }}</span>
+                                    <div class="flex flex-wrap items-center gap-1 mt-1">
+                                        <span class="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-slate-800 text-slate-300 border border-slate-700">
+                                            {{ getDeptLabel(emp.department) }}
                                         </span>
-                                        <span 
-                                            v-if="emp.held_salary_days > 0 || emp.held_salary_amount > 0"
-                                            class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono bg-amber-500/10 border border-amber-500/30 text-amber-300"
-                                            title="Held security deposit"
-                                        >
-                                            <Lock class="w-2.5 h-2.5" />
-                                            <span>জামানত: {{ emp.held_salary_days }} দিন</span>
+                                        <span class="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-amber-500/10 text-amber-300 border border-amber-500/20">
+                                            {{ getShiftLabel(emp.assigned_shift) }}
+                                        </span>
+                                        <span v-if="emp.held_salary_days > 0" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] bg-slate-950 text-amber-400 border border-amber-500/30">
+                                            <Lock class="w-2.5 h-2.5" /> {{ emp.held_salary_days }} দিন হোল্ড
                                         </span>
                                     </div>
-                                    <span class="block text-[11px] text-slate-500 mt-1 capitalize">
-                                        {{ emp.role }} • {{ emp.salary_type }}
-                                    </span>
-                                    <span :class="[
-                                        'inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold mt-1',
-                                        emp.assigned_shift === 'evening' ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/30' :
-                                        emp.assigned_shift === 'both' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30' :
-                                        'bg-amber-500/10 text-amber-400 border border-amber-500/30'
-                                    ]">
-                                        {{ emp.assigned_shift === 'evening' ? '🌙 Evening' : emp.assigned_shift === 'both' ? '🔄 Both Shifts' : '☀️ Morning' }}
-                                    </span>
                                 </td>
-                                <td class="px-4 py-4 text-right">
-                                    <div class="font-mono font-bold text-slate-100 text-sm">
-                                        ৳ {{ Number(emp.agreed_salary).toLocaleString() }}
+
+                                <td class="px-3 py-3.5 text-right">
+                                    <div class="font-mono font-bold text-white text-sm">
+                                        ৳{{ Number(emp.agreed_salary).toLocaleString() }}
+                                        <span class="text-[10px] text-slate-400 font-normal">/{{ emp.salary_type === 'daily' ? 'দিন' : 'মাস' }}</span>
                                     </div>
-                                    <span class="text-[10px] text-slate-500 block">
-                                        {{ emp.salary_type === 'monthly' ? 'per month' : 'per day' }}
-                                    </span>
-                                </td>
-                                <td class="px-4 py-4 text-center">
-                                    <div class="inline-flex rounded-lg border border-slate-800 p-0.5 bg-slate-950">
-                                        <button 
-                                            @click="markAttendance(emp.id, 'present')"
-                                            :class="['px-2.5 py-1 rounded text-xs font-semibold transition', getAttendanceStatus(emp) === 'present' ? 'bg-emerald-600 text-white shadow' : 'text-slate-400 hover:text-slate-200']"
-                                            title="Present"
-                                        >
-                                            P
-                                        </button>
-                                        <button 
-                                            @click="markAttendance(emp.id, 'half_day')"
-                                            :class="['px-2.5 py-1 rounded text-xs font-semibold transition', getAttendanceStatus(emp) === 'half_day' ? 'bg-amber-600 text-white shadow' : 'text-slate-400 hover:text-slate-200']"
-                                            title="Half Day"
-                                        >
-                                            H
-                                        </button>
-                                        <button 
-                                            @click="markAttendance(emp.id, 'leave')"
-                                            :class="['px-2.5 py-1 rounded text-xs font-semibold transition', getAttendanceStatus(emp) === 'leave' ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-slate-200']"
-                                            title="Leave"
-                                        >
-                                            L
-                                        </button>
-                                        <button 
-                                            @click="markAttendance(emp.id, 'absent')"
-                                            :class="['px-2.5 py-1 rounded text-xs font-semibold transition', getAttendanceStatus(emp) === 'absent' ? 'bg-rose-600 text-white shadow' : 'text-slate-400 hover:text-slate-200']"
-                                            title="Absent"
-                                        >
-                                            A
-                                        </button>
+                                    <div v-if="payrollByEmpId[emp.id]" class="text-[11px] font-mono mt-1 space-y-0.5">
+                                        <div class="text-slate-400">
+                                            কাজ: <strong class="text-emerald-400">{{ payrollByEmpId[emp.id].effective_days }} দিন</strong> •
+                                            পেয়েছে: <strong class="text-emerald-300">৳{{ payrollByEmpId[emp.id].paid_this_month.toLocaleString() }}</strong>
+                                        </div>
+                                        <div :class="payrollByEmpId[emp.id].remaining_due > 0 ? 'text-rose-400 font-bold' : 'text-emerald-400'">
+                                            বাকি: ৳{{ payrollByEmpId[emp.id].remaining_due.toLocaleString() }}
+                                        </div>
                                     </div>
                                 </td>
-                                <td class="px-5 py-4 text-right">
+
+                                <td class="px-3 py-3.5 text-center">
+                                    <div class="inline-flex rounded-xl border border-slate-800 p-0.5 bg-slate-950 gap-0.5">
+                                        <button type="button" @click="markAttendance(emp, 'present')" :class="['px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer', getAttendanceStatus(emp) === 'present' ? 'bg-emerald-600 text-white shadow' : 'text-slate-400 hover:text-white']" title="আছে">আছে</button>
+                                        <button type="button" @click="markAttendance(emp, 'half_day')" :class="['px-2 py-1 rounded-lg text-xs font-bold transition cursor-pointer', getAttendanceStatus(emp) === 'half_day' ? 'bg-amber-600 text-white shadow' : 'text-slate-400 hover:text-white']" title="হাফ ডে">হাফ</button>
+                                        <button type="button" @click="markAttendance(emp, 'leave')" :class="['px-2 py-1 rounded-lg text-xs font-bold transition cursor-pointer', getAttendanceStatus(emp) === 'leave' ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white']" title="ছুটি">ছুটি</button>
+                                        <button type="button" @click="markAttendance(emp, 'absent')" :class="['px-2 py-1 rounded-lg text-xs font-bold transition cursor-pointer', getAttendanceStatus(emp) === 'absent' ? 'bg-rose-600 text-white shadow' : 'text-slate-400 hover:text-white']" title="আসেনি">নাই</button>
+                                    </div>
+                                </td>
+
+                                <td class="px-4 py-3.5 text-right">
                                     <div class="flex items-center justify-end gap-1.5">
                                         <Link
                                             :href="`/employees/${emp.id}/profile`"
-                                            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium transition"
+                                            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold transition"
                                         >
                                             <Eye class="w-3.5 h-3.5 text-amber-400" />
-                                            <span>Profile</span>
+                                            <span>রিপোর্ট</span>
                                         </Link>
+                                        <button
+                                            type="button"
+                                            @click="openEditModal(emp)"
+                                            class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer"
+                                            title="এডিট করুন"
+                                        >
+                                            <Pencil class="w-3.5 h-3.5 text-cyan-400" />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            @click="deleteEmployee(emp)"
+                                            class="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-950/60 text-slate-400 hover:text-rose-400 border border-slate-700 cursor-pointer"
+                                            title="ডিলিট করুন"
+                                        >
+                                            <Trash2 class="w-3.5 h-3.5" />
+                                        </button>
                                     </div>
                                 </td>
                             </tr>
                             <tr v-if="employees.length === 0">
-                                <td colspan="6" class="px-5 py-8 text-center text-slate-500 text-xs">
-                                    No staff members registered. Click "+ Add Staff Member" to add one.
+                                <td colspan="5" class="px-5 py-10 text-center text-slate-500 text-xs">
+                                    এখনো কোনো স্টাফ যোগ করা হয়নি। উপরে "+ নতুন স্টাফ" চাপুন।
                                 </td>
                             </tr>
                         </tbody>
@@ -585,233 +577,230 @@ const submitEmployee = () => {
             </div>
         </div>
 
-        <!-- Modal: Add New Staff Member with Camera Capture & Held Salary Settings -->
+        <!-- Modal: Add / Edit Staff Member (Fully Dynamic Roles, Departments, Shifts + Voice Fields) -->
         <div v-if="showEmployeeModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in overflow-y-auto">
-            <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-xl overflow-hidden shadow-2xl my-8">
+            <div class="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-xl overflow-hidden shadow-2xl my-8">
                 <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
                     <h3 class="font-bold text-white text-lg flex items-center gap-2">
                         <Users class="w-5 h-5 text-amber-500" />
-                        <span>Register Staff Member</span>
+                        <span>{{ editingEmployeeId ? 'স্টাফ তথ্য এডিট করুন' : 'নতুন স্টাফ যোগ করুন' }}</span>
                     </h3>
-                    <button type="button" @click="showEmployeeModal = false" class="text-slate-400 hover:text-slate-200"><X class="w-5 h-5" /></button>
+                    <button type="button" @click="showEmployeeModal = false" class="text-slate-400 hover:text-white cursor-pointer"><X class="w-5 h-5" /></button>
                 </div>
 
-                <form @submit.prevent="submitEmployee" class="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+                <form @submit.prevent="submitEmployee" class="p-6 space-y-4 max-h-[80vh] overflow-y-auto text-xs">
                     <!-- Photo & NID Camera Section -->
-                    <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4">
-                        <span class="text-xs font-semibold text-slate-300 block mb-3">Live Camera Photo & NID Capture</span>
+                    <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-4">
+                        <span class="text-xs font-bold text-slate-300 block mb-3">স্টাফের ছবি ও এনআইডি ছবি (ঐচ্ছিক)</span>
                         <div class="grid grid-cols-2 gap-4">
-                            <!-- Staff Photo Box -->
                             <div class="flex flex-col items-center justify-center border border-dashed border-slate-700 rounded-xl p-3 bg-slate-900/50">
-                                <div v-if="empForm.photo" class="relative w-24 h-24 rounded-lg overflow-hidden border border-amber-500/40 mb-2">
-                                    <img :src="empForm.photo" alt="Photo Preview" class="w-full h-full object-cover" />
+                                <div v-if="empForm.photo" class="relative w-20 h-20 rounded-lg overflow-hidden border border-amber-500/40 mb-2">
+                                    <img :src="empForm.photo" alt="Photo" class="w-full h-full object-cover" />
                                     <button type="button" @click="empForm.photo = null" class="absolute top-1 right-1 p-0.5 rounded-full bg-rose-600 text-white"><X class="w-3 h-3" /></button>
                                 </div>
-                                <div v-else class="w-16 h-16 rounded-full bg-slate-800 flex items-center justify-center text-slate-500 mb-2">
-                                    <Users class="w-6 h-6" />
+                                <div v-else class="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center text-slate-500 mb-2">
+                                    <Users class="w-5 h-5" />
                                 </div>
-                                <button
-                                    type="button"
-                                    @click="openCamera('photo')"
-                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-medium text-xs shadow transition cursor-pointer"
-                                >
+                                <button type="button" @click="openCamera('photo')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs cursor-pointer">
                                     <Camera class="w-3.5 h-3.5" />
-                                    <span>{{ empForm.photo ? 'Retake' : 'Camera Snap' }}</span>
+                                    <span>{{ empForm.photo ? 'আবার তুলুন' : 'ছবি তুলুন' }}</span>
                                 </button>
                             </div>
 
-                            <!-- NID Photo Box -->
                             <div class="flex flex-col items-center justify-center border border-dashed border-slate-700 rounded-xl p-3 bg-slate-900/50">
-                                <div v-if="empForm.nid_photo" class="relative w-28 h-20 rounded-lg overflow-hidden border border-amber-500/40 mb-2">
-                                    <img :src="empForm.nid_photo" alt="NID Preview" class="w-full h-full object-cover" />
+                                <div v-if="empForm.nid_photo" class="relative w-24 h-16 rounded-lg overflow-hidden border border-amber-500/40 mb-2">
+                                    <img :src="empForm.nid_photo" alt="NID" class="w-full h-full object-cover" />
                                     <button type="button" @click="empForm.nid_photo = null" class="absolute top-1 right-1 p-0.5 rounded-full bg-rose-600 text-white"><X class="w-3 h-3" /></button>
                                 </div>
-                                <div v-else class="w-16 h-16 rounded-lg bg-slate-800 flex items-center justify-center text-slate-500 mb-2">
-                                    <IdCard class="w-6 h-6" />
+                                <div v-else class="w-12 h-12 rounded-lg bg-slate-800 flex items-center justify-center text-slate-500 mb-2">
+                                    <IdCard class="w-5 h-5" />
                                 </div>
-                                <button
-                                    type="button"
-                                    @click="openCamera('nid')"
-                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-medium text-xs transition cursor-pointer"
-                                >
+                                <button type="button" @click="openCamera('nid')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-xs cursor-pointer">
                                     <Camera class="w-3.5 h-3.5 text-amber-400" />
-                                    <span>{{ empForm.nid_photo ? 'Retake NID' : 'Capture NID' }}</span>
+                                    <span>{{ empForm.nid_photo ? 'আবার তুলুন' : 'এনআইডি ছবি' }}</span>
                                 </button>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Personal Information -->
+                    <!-- Basic Info with Inline Voice Mics -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-xs font-semibold text-slate-300 mb-1.5">Employee ID *</label>
-                            <input v-model="empForm.employee_id" type="text" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs font-mono text-amber-400 focus:outline-none focus:border-amber-500" />
+                            <label class="block font-semibold text-slate-300 mb-1.5">স্টাফ আইডি</label>
+                            <input v-model="empForm.employee_id" type="text" :readonly="Boolean(editingEmployeeId)" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 font-mono text-amber-400 focus:outline-none focus:border-amber-500" />
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-slate-300 mb-1.5">Full Name *</label>
-                            <input v-model="empForm.name" type="text" required placeholder="e.g. কামাল হোসেন" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500" />
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-300 mb-1.5">Phone Number *</label>
-                            <input v-model="empForm.phone" type="text" required placeholder="017XXXXXXXX" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500" />
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-300 mb-1.5">Alternative Phone</label>
-                            <input v-model="empForm.alternative_phone" type="text" placeholder="018XXXXXXXX" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500" />
-                        </div>
-                    </div>
-
-                    <!-- Department, Role & Shift -->
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-300 mb-1.5">বিভাগ (Department) *</label>
-                            <select v-model="empForm.department" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
-                                <option value="kitchen">🍳 রান্নাঘর / বাবুর্চি (Kitchen)</option>
-                                <option value="service">🛎️ পরিবেশন / ওয়েটার (Service)</option>
-                                <option value="cleaning">🧹 পরিচ্ছন্নতা কর্মী (Cleaning)</option>
-                                <option value="cashier">💵 ক্যাশিয়ার (Cashier)</option>
-                                <option value="management">👔 ম্যানেজমেন্ট (Management)</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-300 mb-1.5">পদবী (Role / Title) *</label>
-                            <input v-model="empForm.role" type="text" required placeholder="যেমন: হেড কুক, সহকারী, ওয়েটার" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500" />
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-300 mb-1.5">কাজের শিফট (Shift) *</label>
-                            <select v-model="empForm.assigned_shift" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
-                                <option value="morning">☀️ Morning Shift (সকালের শিফট)</option>
-                                <option value="evening">🌙 Evening / Night Shift (রাতের শিফট)</option>
-                                <option value="both">🔄 Both Shifts (উভয় শিফট)</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <!-- Salary & Type -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-300 mb-1.5">বেতনের ধরন (Salary Type) *</label>
-                            <select v-model="empForm.salary_type" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
-                                <option value="monthly">মাসিক বেতন (Monthly Fixed)</option>
-                                <option value="daily">দৈনিক হাজিরা মজুরি (Daily Wage)</option>
-                                <option value="hourly">ঘণ্টাভিত্তিক মজুরি (Hourly Rate)</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-300 mb-1.5">ধার্যকৃত বেতন (৳) *</label>
-                            <input v-model.number="empForm.agreed_salary" type="number" step="0.01" required placeholder="e.g. 18000" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs font-mono font-bold text-amber-400 focus:outline-none focus:border-amber-500" />
-                        </div>
-                    </div>
-
-                    <!-- NEW: Held Salary Security Deposit Settings (জামানত) -->
-                    <div class="bg-gradient-to-r from-amber-950/40 to-slate-950 border border-amber-500/30 rounded-xl p-4 space-y-3">
-                        <div class="flex items-center space-x-2">
-                            <Lock class="w-4 h-4 text-amber-400" />
-                            <h4 class="text-xs font-bold text-amber-300 uppercase tracking-wider">
-                                বেতন অন-হোল্ড / নিরাপত্তা জামানত (Held Salary)
-                            </h4>
-                        </div>
-                        <p class="text-[11px] text-slate-400">
-                            কর্মী না বলে চাকরি ছেড়ে চলে যাওয়া রোধে মালিকের কাছে ৩ দিন বা ৫ দিনের বেতন জামানত রাখা যায় (বাধ্যতামূলক নয়)।
-                        </p>
-
-                        <div class="grid grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-[11px] text-slate-300 font-medium mb-1">অন-হোল্ড দিন (দিন)</label>
-                                <input
-                                    type="number"
-                                    min="0"
-                                    max="30"
-                                    v-model.number="empForm.held_salary_days"
-                                    placeholder="৩ বা ৫ দিন"
-                                    class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-amber-500"
-                                />
-                            </div>
-                            <div>
-                                <label class="block text-[11px] text-slate-300 font-medium mb-1">নির্দিষ্ট টাকা (ঐচ্ছিক)</label>
-                                <input
-                                    type="number"
-                                    min="0"
-                                    v-model.number="empForm.held_salary_amount"
-                                    placeholder="0.00"
-                                    class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-amber-500"
-                                />
+                            <label class="block font-semibold text-slate-300 mb-1.5">পুরো নাম *</label>
+                            <div class="flex items-center gap-1.5">
+                                <input v-model="empForm.name" type="text" required placeholder="যেমন: কামাল হোসেন" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-amber-500" />
+                                <VoiceField v-model="empForm.name" title="নাম বলুন" />
                             </div>
                         </div>
                     </div>
 
-                    <!-- Initial Cash Advance -->
-                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
-                        <div class="flex items-center space-x-2">
-                            <Send class="w-4 h-4 text-rose-400" />
-                            <h4 class="text-xs font-bold text-slate-200">
-                                কাজে যোগদানের সময় অগ্রিম টাকা (Initial Advance)
-                            </h4>
-                        </div>
-                        <div class="grid grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-[11px] text-slate-300 font-medium mb-1">অগ্রিম টাকার পরিমাণ (৳)</label>
-                                <input
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    v-model.number="empForm.initial_advance"
-                                    placeholder="0.00"
-                                    class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-amber-500"
-                                />
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block font-semibold text-slate-300 mb-1.5">মোবাইল নম্বর *</label>
+                            <div class="flex items-center gap-1.5">
+                                <input v-model="empForm.phone" type="text" required placeholder="017XXXXXXXX" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 font-mono focus:outline-none focus:border-amber-500" />
+                                <VoiceField v-model="empForm.phone" mode="phone" title="নম্বর বলুন" />
                             </div>
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-300 mb-1.5">জরুরি নম্বর / বাড়ির নম্বর</label>
+                            <div class="flex items-center gap-1.5">
+                                <input v-model="empForm.emergency_contact" type="text" placeholder="ভাই/বাসার নম্বর" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-amber-500" />
+                                <VoiceField v-model="empForm.emergency_contact" title="জরুরি নম্বর বলুন" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Dynamic Customizable Department, Role & Shift -->
+                    <div class="space-y-3 bg-slate-950/60 border border-slate-800 rounded-2xl p-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
-                                <label class="block text-[11px] text-slate-300 font-medium mb-1">পেমেন্ট অ্যাকাউন্ট</label>
-                                <select v-model="empForm.payment_account_id" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none">
-                                    <option v-for="acc in accounts" :key="acc.id" :value="acc.id">
-                                        {{ acc.name }} (৳{{ acc.current_balance }})
-                                    </option>
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <label class="font-semibold text-slate-300">বিভাগ (Department) *</label>
+                                    <QuickAddOption group="staff_departments" button-label="নতুন বিভাগ" placeholder="নতুন বিভাগ..." />
+                                </div>
+                                <select v-model="empForm.department" required class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-amber-500">
+                                    <option v-for="d in staffDepartments" :key="d.value" :value="d.value">{{ d.icon }} {{ d.label }}</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <label class="font-semibold text-slate-300">কাজ / পদবী (Role) *</label>
+                                    <QuickAddOption group="staff_roles" button-label="নতুন পদবী" placeholder="নতুন পদবী..." @added="(val) => empForm.role = val" />
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <input
+                                        v-model="empForm.role"
+                                        list="dynamic-staff-roles"
+                                        type="text"
+                                        required
+                                        placeholder="বাছুন বা নিজের মতো লিখুন"
+                                        class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-amber-500"
+                                    />
+                                    <datalist id="dynamic-staff-roles">
+                                        <option v-for="r in staffRoles" :key="r" :value="r" />
+                                    </datalist>
+                                    <VoiceField v-model="empForm.role" title="পদবী বলুন" />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <label class="font-semibold text-slate-300">শিফট *</label>
+                                    <QuickAddOption group="staff_shifts" button-label="নতুন শিফট" placeholder="যেমন: দুপুর শিফট" />
+                                </div>
+                                <select v-model="empForm.assigned_shift" required class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-amber-500">
+                                    <option v-for="sh in staffShifts" :key="sh.value" :value="sh.value">{{ sh.label }}</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block font-semibold text-slate-300 mb-1.5">অবস্থা (Status)</label>
+                                <select v-model="empForm.status" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-amber-500">
+                                    <option value="active">চালু (Active)</option>
+                                    <option value="on_leave">ছুটিতে (On Leave)</option>
+                                    <option value="inactive">বন্ধ (Inactive)</option>
                                 </select>
                             </div>
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <!-- Salary & Joining -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
-                            <label class="block text-xs font-semibold text-slate-300 mb-1.5">Joining Date *</label>
-                            <input v-model="empForm.joining_date" type="date" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500" />
+                            <label class="block font-semibold text-slate-300 mb-1.5">বেতনের ধরন *</label>
+                            <select v-model="empForm.salary_type" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200">
+                                <option value="monthly">মাসিক বেতন</option>
+                                <option value="daily">দৈনিক মজুরি</option>
+                                <option value="hourly">ঘণ্টা হিসেবে</option>
+                            </select>
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-slate-300 mb-1.5">Emergency Contact</label>
-                            <input v-model="empForm.emergency_contact" type="text" placeholder="ভাই/স্ত্রী: 019XXXXXXXX" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500" />
+                            <label class="block font-semibold text-slate-300 mb-1.5">বেতন (৳) *</label>
+                            <div class="flex items-center gap-1">
+                                <input v-model.number="empForm.agreed_salary" type="number" step="0.01" required placeholder="15000" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 font-mono font-bold text-amber-400" />
+                                <VoiceField v-model="empForm.agreed_salary" mode="number" title="বেতন বলুন" />
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-300 mb-1.5">কাজে যোগের তারিখ *</label>
+                            <input v-model="empForm.joining_date" type="date" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 font-mono" />
                         </div>
                     </div>
 
+                    <!-- Optional Held Salary -->
+                    <div class="bg-amber-950/20 border border-amber-500/30 rounded-2xl p-4 space-y-2.5">
+                        <div class="flex items-center gap-2">
+                            <Lock class="w-4 h-4 text-amber-400" />
+                            <h4 class="text-xs font-bold text-amber-300">হোল্ড বেতন / জমা (ঐচ্ছিক)</h4>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] text-slate-300 mb-1">কয় দিনের বেতন হোল্ড</label>
+                                <input type="number" min="0" max="30" v-model.number="empForm.held_salary_days" placeholder="0" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 font-mono text-white" />
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-slate-300 mb-1">অথবা নির্দিষ্ট টাকা (৳)</label>
+                                <input type="number" min="0" v-model.number="empForm.held_salary_amount" placeholder="0" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 font-mono text-white" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Initial Advance (Only on Add) -->
+                    <div v-if="!editingEmployeeId" class="bg-slate-950 border border-slate-800 rounded-2xl p-4 space-y-2.5">
+                        <h4 class="text-xs font-bold text-slate-200">শুরুতে অ্যাডভান্স দিলে (ঐচ্ছিক)</h4>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] text-slate-400 mb-1">অ্যাডভান্স টাকা (৳)</label>
+                                <input type="number" min="0" step="0.01" v-model.number="empForm.initial_advance" placeholder="0" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 font-mono text-white" />
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-slate-400 mb-1">কোন অ্যাকাউন্ট থেকে</label>
+                                <select v-model="empForm.payment_account_id" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-white">
+                                    <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }} (৳{{ acc.current_balance }})</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Address -->
                     <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1.5">Address</label>
-                        <textarea v-model="empForm.address" rows="2" placeholder="বর্তমান বসবাসের ঠিকানা..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500"></textarea>
+                        <label class="block font-semibold text-slate-300 mb-1.5">ঠিকানা</label>
+                        <div class="flex items-start gap-1.5">
+                            <textarea v-model="empForm.address" rows="2" placeholder="বাসার ঠিকানা..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-amber-500"></textarea>
+                            <VoiceField v-model="empForm.address" :append="true" title="ঠিকানা বলুন" />
+                        </div>
                     </div>
 
                     <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
-                        <button type="button" @click="showEmployeeModal = false" class="px-4 py-2 rounded-xl text-slate-400 text-xs">Cancel</button>
-                        <button type="submit" :disabled="empForm.processing" class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-semibold text-xs shadow-lg transition">Save Employee Profile</button>
+                        <button type="button" @click="showEmployeeModal = false" class="px-4 py-2 rounded-xl text-slate-400 hover:text-white cursor-pointer">বাদ দিন</button>
+                        <button type="submit" :disabled="empForm.processing" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold shadow-lg transition cursor-pointer">
+                            {{ editingEmployeeId ? 'আপডেট করুন' : 'স্টাফ সেভ করুন' }}
+                        </button>
                     </div>
                 </form>
             </div>
         </div>
 
-        <!-- Camera Component Modal -->
         <CameraCapture
             v-if="showCameraModal"
-            :title="cameraTarget === 'photo' ? 'Capture Staff Photo' : 'Capture NID Card Photo'"
+            :title="cameraTarget === 'photo' ? 'স্টাফের ছবি তুলুন' : 'এনআইডি কার্ডের ছবি তুলুন'"
             @captured="onPhotoCaptured"
             @close="showCameraModal = false"
         />
 
-        <!-- Image Viewer Modal -->
-        <div v-if="showImageModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-fade-in">
+        <div v-if="showImageModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-md">
             <div class="relative max-w-2xl max-h-[90vh] bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden p-2 shadow-2xl flex flex-col">
                 <div class="px-4 py-2 flex items-center justify-between border-b border-slate-800 mb-2">
                     <span class="text-sm font-semibold text-slate-200">{{ viewImageTitle }}</span>
-                    <button type="button" @click="showImageModal = false" class="text-slate-400 hover:text-slate-200"><X class="w-5 h-5" /></button>
+                    <button type="button" @click="showImageModal = false" class="text-slate-400 hover:text-white cursor-pointer"><X class="w-5 h-5" /></button>
                 </div>
                 <div class="flex-1 flex items-center justify-center overflow-hidden">
                     <img :src="viewImageUrl" :alt="viewImageTitle" class="max-w-full max-h-[75vh] object-contain rounded-lg" />

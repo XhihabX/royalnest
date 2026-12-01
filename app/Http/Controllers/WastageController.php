@@ -40,7 +40,7 @@ class WastageController extends Controller
             'product_id' => 'required|exists:products,id',
             'wastage_date' => 'required|date',
             'quantity' => 'required|numeric|min:0.0001',
-            'reason' => 'required|in:spoiled,expired,burnt,accidental_loss,other',
+            'reason' => 'required|string|max:80',
             'notes' => 'nullable|string',
         ]);
 

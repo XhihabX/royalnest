@@ -203,7 +203,7 @@ class EmployeeService
                         'department' => $emp->department,
                         'assigned_shift' => $shiftPref,
                         'missing_shift' => 'morning',
-                        'shift_label' => 'Morning Shift',
+                        'shift_label' => 'সকাল শিফট',
                     ];
                 }
             }
@@ -218,7 +218,22 @@ class EmployeeService
                         'department' => $emp->department,
                         'assigned_shift' => $shiftPref,
                         'missing_shift' => 'evening',
-                        'shift_label' => 'Evening / Night Shift',
+                        'shift_label' => 'বিকাল / রাত শিফট',
+                    ];
+                }
+            }
+
+            if (! in_array($shiftPref, ['morning', 'evening', 'both'], true)) {
+                if (! in_array($shiftPref, $recordedShifts, true)) {
+                    $alerts[] = [
+                        'employee_id' => $emp->id,
+                        'employee_code' => $emp->employee_id,
+                        'name' => $emp->name,
+                        'role' => $emp->role,
+                        'department' => $emp->department,
+                        'assigned_shift' => $shiftPref,
+                        'missing_shift' => $shiftPref,
+                        'shift_label' => $shiftPref,
                     ];
                 }
             }
@@ -470,6 +485,127 @@ class EmployeeService
             'salary_payments' => $employee->salaryPayments,
             'advances' => $employee->advances,
             'deductions' => $employee->deductions,
+        ];
+    }
+
+    /**
+     * Build a complete monthly payroll & attendance summary report for all staff.
+     *
+     * @return array<string, mixed>
+     */
+    public function getMonthlyPayrollReport(string $monthYear): array
+    {
+        $employees = Employee::whereIn('status', ['active', 'on_leave'])
+            ->with([
+                'attendances' => fn ($q) => $q->where('attendance_date', 'like', "{$monthYear}%"),
+                'salaryPayments' => fn ($q) => $q->where('month_year', $monthYear)
+                    ->where(fn ($sub) => $sub->whereNull('reversal_status')->orWhere('reversal_status', '!=', 'voided')),
+                'advances' => fn ($q) => $q->where('remaining_balance', '>', 0)
+                    ->where(fn ($sub) => $sub->whereNull('reversal_status')->orWhere('reversal_status', '!=', 'voided')),
+            ])
+            ->orderBy('name')
+            ->get();
+
+        $rows = [];
+        $totals = [
+            'total_agreed' => 0.0,
+            'total_earned' => 0.0,
+            'total_paid' => 0.0,
+            'total_held' => 0.0,
+            'total_advances' => 0.0,
+            'total_due' => 0.0,
+            'total_worked_days' => 0.0,
+        ];
+
+        foreach ($employees as $emp) {
+            $datesGrouped = $emp->attendances->groupBy(fn ($a) => $a->attendance_date->toDateString());
+            $presentDays = 0;
+            $halfDays = 0;
+            $leaveDays = 0;
+            $absentDays = 0;
+            $effectiveDays = 0.0;
+
+            foreach ($datesGrouped as $dayRecords) {
+                if ($dayRecords->contains('status', 'present')) {
+                    $presentDays++;
+                    $effectiveDays += 1.0;
+                } elseif ($dayRecords->contains('status', 'half_day')) {
+                    $halfDays++;
+                    $effectiveDays += 0.5;
+                } elseif ($dayRecords->contains('status', 'leave')) {
+                    $leaveDays++;
+                } elseif ($dayRecords->contains('status', 'absent')) {
+                    $absentDays++;
+                }
+            }
+
+            $agreedSalary = (float) $emp->agreed_salary;
+            $dailyRate = $emp->salary_type === 'daily'
+                ? $agreedSalary
+                : round($agreedSalary / 30, 2);
+
+            if ($emp->salary_type === 'daily') {
+                $earnedSalary = round($effectiveDays * $agreedSalary, 2);
+            } else {
+                // Monthly salary: full salary minus unexcused absences and half-day deductions
+                $absentDeduction = round(($absentDays + ($halfDays * 0.5)) * $dailyRate, 2);
+                $earnedSalary = max(0.0, round($agreedSalary - $absentDeduction, 2));
+            }
+
+            $paidThisMonth = round((float) $emp->salaryPayments->sum('amount'), 2);
+            $outstandingAdvances = round((float) $emp->advances->sum('remaining_balance'), 2);
+
+            $heldDeposit = 0.0;
+            if ((float) $emp->held_salary_amount > 0) {
+                $heldDeposit = round((float) $emp->held_salary_amount, 2);
+            } elseif ((int) $emp->held_salary_days > 0) {
+                $heldDeposit = round($dailyRate * (int) $emp->held_salary_days, 2);
+            }
+
+            $remainingDue = max(0.0, round($earnedSalary - $paidThisMonth - $heldDeposit, 2));
+
+            $rows[] = [
+                'id' => $emp->id,
+                'employee_id' => $emp->employee_id,
+                'name' => $emp->name,
+                'phone' => $emp->phone,
+                'photo_url' => $emp->photo_url,
+                'role' => $emp->role,
+                'department' => $emp->department,
+                'assigned_shift' => $emp->assigned_shift,
+                'salary_type' => $emp->salary_type,
+                'agreed_salary' => $agreedSalary,
+                'daily_rate' => $dailyRate,
+                'present_days' => $presentDays,
+                'half_days' => $halfDays,
+                'leave_days' => $leaveDays,
+                'absent_days' => $absentDays,
+                'effective_days' => round($effectiveDays, 1),
+                'earned_salary' => $earnedSalary,
+                'paid_this_month' => $paidThisMonth,
+                'held_deposit' => $heldDeposit,
+                'outstanding_advances' => $outstandingAdvances,
+                'remaining_due' => $remainingDue,
+                'status' => $emp->status,
+            ];
+
+            $totals['total_agreed'] += $agreedSalary;
+            $totals['total_earned'] += $earnedSalary;
+            $totals['total_paid'] += $paidThisMonth;
+            $totals['total_held'] += $heldDeposit;
+            $totals['total_advances'] += $outstandingAdvances;
+            $totals['total_due'] += $remainingDue;
+            $totals['total_worked_days'] += $effectiveDays;
+        }
+
+        foreach ($totals as $k => $v) {
+            $totals[$k] = round($v, 2);
+        }
+
+        return [
+            'month' => $monthYear,
+            'rows' => $rows,
+            'totals' => $totals,
         ];
     }
 

@@ -16,6 +16,7 @@ use App\Http\Controllers\ProfitCalculatorController;
 use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\RecycleBinController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\SmartCostController;
 use App\Http\Controllers\StockCountController;
 use App\Http\Controllers\StockLedgerController;
@@ -105,14 +106,21 @@ Route::middleware('auth')->group(function () {
         Route::get('/expenses', [ExpenseController::class, 'index'])->name('expenses.index');
         Route::post('/expenses', [ExpenseController::class, 'store'])->name('expenses.store');
 
-        // Employees Management & Attendance
+        // Employees Management, Attendance & Payroll Report
         Route::get('/employees', [EmployeeController::class, 'index'])->name('employees.index');
+        Route::get('/employees/payroll', [EmployeeController::class, 'payrollReport'])->name('employees.payroll');
         Route::post('/employees', [EmployeeController::class, 'store'])->name('employees.store');
         Route::put('/employees/{employee}', [EmployeeController::class, 'update'])->name('employees.update');
         Route::get('/employees/{employee}/profile', [EmployeeController::class, 'profile'])->name('employees.profile');
         Route::get('/employees/attendance/bulk', [EmployeeController::class, 'bulkAttendanceView'])->name('employees.attendance.bulk');
         Route::post('/employees/attendance/bulk', [EmployeeController::class, 'storeBulkAttendance'])->name('employees.attendance.bulk.store');
         Route::post('/employees/advance', [EmployeeController::class, 'issueAdvance'])->name('employees.advance');
+
+        // Dynamic Custom Options & Settings (Staff Roles, Departments, Shifts, Categories, Units)
+        Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
+        Route::post('/settings/options/update', [SettingsController::class, 'updateGroup'])->name('settings.options.update');
+        Route::post('/settings/options/add', [SettingsController::class, 'addItem'])->name('settings.options.add');
+        Route::post('/settings/options/remove', [SettingsController::class, 'removeItem'])->name('settings.options.remove');
     });
 
     // Sensitive Finance, Liquidity, Payroll Disbursal & Executive Reporting - Owners & Admins

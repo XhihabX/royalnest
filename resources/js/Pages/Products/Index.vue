@@ -1,11 +1,16 @@
 <script setup>
-import { ref } from 'vue';
-import { useForm } from '@inertiajs/vue3';
+import { ref, computed } from 'vue';
+import { useForm, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { Boxes, Plus, AlertCircle, Check } from 'lucide-vue-next';
 import { useI18n } from '@/Composables/useI18n';
+import VoiceInputButton from '@/Components/Voice/VoiceInputButton.vue';
+import VoiceField from '@/Components/Voice/VoiceField.vue';
+import QuickAddOption from '@/Components/QuickAddOption.vue';
 
 const { t } = useI18n();
+const page = usePage();
+const measurementUnits = computed(() => page.props.appOptions?.measurement_units || ['kg', 'g', 'L', 'ml', 'pcs', 'sack', 'box', 'packet', 'dozen', 'bottle']);
 
 const props = defineProps({
     products: Array,
@@ -30,6 +35,13 @@ const form = useForm({
     opening_stock: 0,
     opening_cost_price: 0,
 });
+
+const handleVoiceApply = (parsed) => {
+    openModal();
+    if (parsed.item_name) form.name = parsed.item_name;
+    if (parsed.unit) form.purchase_unit = parsed.unit;
+    if (parsed.amount) form.opening_cost_price = parsed.amount;
+};
 
 const openModal = () => {
     form.reset();
@@ -67,13 +79,22 @@ const submit = () => {
                 </p>
             </div>
 
-            <button 
-                @click="openModal"
-                class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs flex items-center space-x-1.5 shadow-lg shadow-amber-500/10 transition cursor-pointer"
-            >
-                <Plus class="w-4 h-4" />
-                <span>{{ t('add_product', 'Add Product') }}</span>
-            </button>
+            <div class="flex items-center gap-2">
+                <VoiceInputButton
+                    context-type="products"
+                    title="নতুন মাল ভয়েস এন্ট্রি"
+                    hint='যেমন: "মুরগি কেজি ২২০ টাকা" বা "সয়াবিন তেল লিটার ১৮৫ টাকা"'
+                    @apply="handleVoiceApply"
+                />
+
+                <button 
+                    @click="openModal"
+                    class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs flex items-center space-x-1.5 shadow-lg shadow-amber-500/10 transition cursor-pointer min-h-[40px]"
+                >
+                    <Plus class="w-4 h-4" />
+                    <span>{{ t('add_product', 'নতুন মাল যোগ করুন') }}</span>
+                </button>
+            </div>
         </div>
 
         <!-- Products Table -->
@@ -177,9 +198,13 @@ const submit = () => {
                         </div>
 
                         <div>
-                            <label class="block text-slate-300 font-medium mb-1">Base Unit (Storage) *</label>
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="block text-slate-300 font-medium">ছোট মাপ (Base Unit) *</label>
+                                <QuickAddOption group="measurement_units" button-label="নতুন মাপ" placeholder="যেমন: gram" />
+                            </div>
                             <input 
                                 type="text" 
+                                list="dynamic-units-list"
                                 v-model="form.base_unit" 
                                 required 
                                 placeholder="g, kg, ml, L, pcs"
@@ -188,14 +213,18 @@ const submit = () => {
                         </div>
 
                         <div>
-                            <label class="block text-slate-300 font-medium mb-1">Default Purchase Unit *</label>
+                            <label class="block text-slate-300 font-medium mb-1">কেনার মাপ (Purchase Unit) *</label>
                             <input 
                                 type="text" 
+                                list="dynamic-units-list"
                                 v-model="form.purchase_unit" 
                                 required 
                                 placeholder="kg, sack, carton, box"
                                 class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white focus:border-amber-500 focus:outline-none"
                             />
+                            <datalist id="dynamic-units-list">
+                                <option v-for="u in measurementUnits" :key="u" :value="u" />
+                            </datalist>
                         </div>
 
                         <div class="col-span-2 bg-slate-950 p-3 rounded-xl border border-slate-800/80">

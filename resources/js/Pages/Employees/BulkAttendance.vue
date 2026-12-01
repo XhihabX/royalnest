@@ -1,18 +1,16 @@
 <script setup>
-import { ref } from 'vue';
-import { Head, Link, useForm, router } from '@inertiajs/vue3';
+import { ref, computed } from 'vue';
+import { Head, Link, useForm, router, usePage } from '@inertiajs/vue3';
 import AppLayout from '../../Layouts/AppLayout.vue';
+import VoiceInputButton from '@/Components/Voice/VoiceInputButton.vue';
+import VoiceField from '@/Components/Voice/VoiceField.vue';
 import { 
     CalendarCheck, 
     ArrowLeft, 
-    Check, 
     Save, 
-    Users, 
-    Calendar,
-    Clock
+    DollarSign,
+    CheckCircle2
 } from 'lucide-vue-next';
-import { useI18n } from '../../Composables/useI18n';
-import VoiceInputButton from '@/Components/Voice/VoiceInputButton.vue';
 
 const props = defineProps({
     employees: Array,
@@ -20,30 +18,35 @@ const props = defineProps({
     date: String,
 });
 
-const { t } = useI18n();
+const page = usePage();
+const staffShifts = computed(() => {
+    const all = page.props.appOptions?.staff_shifts || [
+        { value: 'morning', label: 'সকাল শিফট' },
+        { value: 'evening', label: 'বিকাল / রাত শিফট' },
+    ];
+    return all.filter(s => s.value !== 'both');
+});
 
 const attendanceDate = ref(props.date);
+const voiceFeedback = ref('');
 
 const onDateChange = () => {
     router.get('/employees/attendance/bulk', {
         date: attendanceDate.value,
-    }, { preserveState: true });
+    }, { preserveState: false });
 };
-
-// Initialize form records
-const activeShiftFilter = ref('all'); // 'all', 'morning', 'evening'
 
 const form = useForm({
     date: props.date,
     records: props.employees.map(emp => {
-        const defaultShift = emp.assigned_shift === 'evening' ? 'evening' : 'morning';
+        const defaultShift = emp.assigned_shift === 'evening' ? 'evening' : (emp.assigned_shift === 'both' ? 'morning' : (emp.assigned_shift || 'morning'));
         const existingAtt = emp.attendances?.find(a => a.shift === defaultShift) || emp.attendances?.[0];
         return {
             employee_id: emp.id,
             name: emp.name,
             role: emp.role,
             assigned_shift: emp.assigned_shift || 'morning',
-            shift: defaultShift,
+            shift: existingAtt?.shift || defaultShift,
             photo_url: emp.photo_url,
             employee_id_code: emp.employee_id || ('EMP-' + emp.id),
             status: existingAtt ? existingAtt.status : 'present',
@@ -53,15 +56,38 @@ const form = useForm({
 });
 
 const handleVoiceApply = (parsed) => {
-    const searchName = (parsed.item_name || parsed.name || '').toLowerCase();
-    if (searchName && form.records) {
+    const incoming = (parsed.attendance_records && parsed.attendance_records.length > 0)
+        ? parsed.attendance_records
+        : ((parsed.item_name || parsed.name) ? [{
+            name: parsed.item_name || parsed.name,
+            status: parsed.attendance_status || 'present',
+            shift: parsed.shift || null,
+            notes: parsed.note || '',
+        }] : []);
+
+    let updatedCount = 0;
+    const updatedNames = [];
+
+    for (const item of incoming) {
+        const searchName = (item.name || '').toLowerCase().trim();
+        if (!searchName) continue;
         const target = form.records.find(r => r.name.toLowerCase().includes(searchName))
+            || form.records.find(r => searchName.includes(r.name.toLowerCase().split(' ')[0]))
             || (parsed.employee_id ? form.records.find(r => r.employee_id === parsed.employee_id) : null);
+
         if (target) {
-            if (parsed.attendance_status) target.status = parsed.attendance_status;
-            if (parsed.shift) target.shift = parsed.shift;
-            if (parsed.note) target.notes = parsed.note;
+            if (item.status) target.status = item.status;
+            if (item.shift && item.shift !== 'both') target.shift = item.shift;
+            if (item.notes) target.notes = item.notes;
+            updatedCount++;
+            updatedNames.push(target.name);
         }
+    }
+
+    if (updatedCount > 0) {
+        voiceFeedback.value = `ভয়েসে ${updatedCount} জনের হাজিরা আপডেট হয়েছে: ${updatedNames.join(', ')}। নিচে "সব হাজিরা সেভ করুন" চাপুন।`;
+    } else {
+        voiceFeedback.value = 'কারো নাম মেলেনি। স্টাফের নাম স্পষ্ট করে আবার বলুন।';
     }
 };
 
@@ -73,17 +99,13 @@ const markAll = (st) => {
 
 const submitBulk = () => {
     form.date = attendanceDate.value;
-    form.post('/employees/attendance/bulk', {
-        onSuccess: () => {
-            // Handled
-        },
-    });
+    form.post('/employees/attendance/bulk');
 };
 </script>
 
 <template>
-    <AppLayout title="Bulk Attendance Entry">
-        <Head :title="t('bulk_attendance', 'Bulk Attendance Entry') + ' — Royal Nest'" />
+    <AppLayout title="সবাইকে হাজিরা দিন">
+        <Head title="আজকের হাজিরা — Royal Nest" />
 
         <div class="space-y-6">
             <!-- Header -->
@@ -91,31 +113,31 @@ const submitBulk = () => {
                 <div class="flex items-center gap-3">
                     <Link
                         href="/employees"
-                        class="p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition"
+                        class="p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white transition"
                     >
                         <ArrowLeft class="w-5 h-5" />
                     </Link>
                     <div>
-                        <h1 class="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
+                        <h1 class="text-xl sm:text-2xl font-black text-white tracking-tight flex items-center gap-2">
                             <CalendarCheck class="w-6 h-6 text-emerald-500" />
-                            <span>{{ t('bulk_attendance', 'Bulk Team Attendance Entry') }}</span>
+                            <span>আজকের স্টাফ হাজিরা</span>
                         </h1>
                         <p class="text-xs text-slate-400 mt-0.5">
-                            Quickly mark attendance for all active restaurant staff on a single screen.
+                            এক ক্লিকে বা মুখে বলে সবার হাজিরা দিন। যেমন: "রহিম আছে, করিম হাফ ডে, জামাল আসেনি"।
                         </p>
                     </div>
                 </div>
 
-                <div class="flex items-center gap-3">
+                <div class="flex flex-wrap items-center gap-2">
                     <VoiceInputButton
                         context-type="attendance"
-                        title="হাজিরা ভয়েস ইনপুট"
-                        hint='যেমন: "রহিম সকাল শিফট উপস্থিত" বা "করিম নাইট শিফট হাফ ডে"'
+                        title="মুখে বলে হাজিরা দিন"
+                        hint='যেমন: "রহিম আছে, করিম হাফ ডে, জামাল আসেনি, সালাম ছুটি"'
                         @apply="handleVoiceApply"
                     />
 
                     <div class="flex items-center bg-slate-900 border border-slate-800 rounded-xl px-3 py-1.5 text-xs min-h-[40px]">
-                        <span class="text-slate-400 mr-2 font-medium">Date:</span>
+                        <span class="text-slate-400 mr-2 font-medium">তারিখ:</span>
                         <input
                             v-model="attendanceDate"
                             @change="onDateChange"
@@ -124,140 +146,124 @@ const submitBulk = () => {
                         />
                     </div>
 
+                    <Link
+                        href="/employees/payroll"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold transition min-h-[40px]"
+                    >
+                        <DollarSign class="w-4 h-4 text-amber-400" />
+                        <span>বেতন রিপোর্ট</span>
+                    </Link>
+
                     <button
                         type="button"
                         @click="submitBulk"
                         :disabled="form.processing"
-                        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shadow-lg shadow-emerald-950 transition active:scale-95"
+                        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg shadow-emerald-950 transition active:scale-95 cursor-pointer min-h-[40px]"
                     >
                         <Save class="w-4 h-4" />
-                        <span>Save All Attendance</span>
+                        <span>সব হাজিরা সেভ করুন</span>
                     </button>
                 </div>
             </div>
 
-            <!-- Fast Batch Action Buttons -->
+            <!-- Voice Feedback -->
+            <div v-if="voiceFeedback" class="p-3.5 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-200 text-xs font-medium flex items-center gap-2">
+                <CheckCircle2 class="w-4 h-4 text-amber-400 shrink-0" />
+                <span>{{ voiceFeedback }}</span>
+            </div>
+
+            <!-- Quick Batch Select -->
             <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-                <span class="text-xs font-semibold text-slate-300">Quick Batch Select:</span>
-                <div class="flex items-center gap-2">
-                    <button
-                        type="button"
-                        @click="markAll('present')"
-                        class="px-3 py-1.5 rounded-lg bg-emerald-950/60 text-emerald-400 hover:bg-emerald-900/60 border border-emerald-800/40 text-xs font-semibold transition"
-                    >
-                        All Present (P)
+                <span class="text-xs font-bold text-slate-300">একসাথে সবাইকে মার্ক করুন:</span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" @click="markAll('present')" class="px-3 py-1.5 rounded-xl bg-emerald-950/60 text-emerald-400 hover:bg-emerald-900/60 border border-emerald-800/40 text-xs font-bold transition cursor-pointer">
+                        সবাই আছে
                     </button>
-                    <button
-                        type="button"
-                        @click="markAll('half_day')"
-                        class="px-3 py-1.5 rounded-lg bg-amber-950/60 text-amber-400 hover:bg-amber-900/60 border border-amber-800/40 text-xs font-semibold transition"
-                    >
-                        All Half Day (H)
+                    <button type="button" @click="markAll('half_day')" class="px-3 py-1.5 rounded-xl bg-amber-950/60 text-amber-400 hover:bg-amber-900/60 border border-amber-800/40 text-xs font-bold transition cursor-pointer">
+                        সবাই হাফ ডে
                     </button>
-                    <button
-                        type="button"
-                        @click="markAll('leave')"
-                        class="px-3 py-1.5 rounded-lg bg-blue-950/60 text-blue-400 hover:bg-blue-900/60 border border-blue-800/40 text-xs font-semibold transition"
-                    >
-                        All On Leave (L)
+                    <button type="button" @click="markAll('leave')" class="px-3 py-1.5 rounded-xl bg-blue-950/60 text-blue-400 hover:bg-blue-900/60 border border-blue-800/40 text-xs font-bold transition cursor-pointer">
+                        সবাই ছুটি
+                    </button>
+                    <button type="button" @click="markAll('absent')" class="px-3 py-1.5 rounded-xl bg-rose-950/60 text-rose-400 hover:bg-rose-900/60 border border-rose-800/40 text-xs font-bold transition cursor-pointer">
+                        সবাই আসেনি
                     </button>
                 </div>
             </div>
 
-            <!-- Attendance Entry Grid -->
-            <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
-                <table class="w-full text-left text-xs sm:text-sm text-slate-300">
-                    <thead class="bg-slate-950/70 border-b border-slate-800 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                        <tr>
-                            <th class="px-5 py-3.5">Staff Member</th>
-                            <th class="px-4 py-3.5">Designation</th>
-                            <th class="px-4 py-3.5 text-center">Shift</th>
-                            <th class="px-4 py-3.5 text-center">Attendance Status</th>
-                            <th class="px-5 py-3.5">Daily Notes / Memo</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-800/60">
-                        <tr v-for="(rec, idx) in form.records" :key="rec.employee_id" class="hover:bg-slate-800/40 transition">
-                            <td class="px-5 py-3.5">
-                                <div class="flex items-center gap-3">
-                                    <div class="w-9 h-9 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center overflow-hidden shrink-0">
-                                        <img v-if="rec.photo_url" :src="rec.photo_url" class="w-full h-full object-cover" />
-                                        <span v-else class="text-xs font-bold text-amber-400">{{ rec.name.split(' ').map(n=>n[0]).slice(0,2).join('') }}</span>
+            <!-- Attendance Grid -->
+            <div class="bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden shadow-md">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs sm:text-sm text-slate-300">
+                        <thead class="bg-slate-950/70 border-b border-slate-800 text-[11px] font-bold text-slate-400">
+                            <tr>
+                                <th class="px-5 py-3.5">স্টাফ</th>
+                                <th class="px-4 py-3.5">কাজ / পদবী</th>
+                                <th class="px-4 py-3.5 text-center">শিফট</th>
+                                <th class="px-4 py-3.5 text-center">হাজিরা</th>
+                                <th class="px-5 py-3.5">নোট (মুখে বলুন বা লিখুন)</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-800/60">
+                            <tr v-for="rec in form.records" :key="rec.employee_id" class="hover:bg-slate-800/40 transition">
+                                <td class="px-5 py-3.5">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-9 h-9 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center overflow-hidden shrink-0">
+                                            <img v-if="rec.photo_url" :src="rec.photo_url" class="w-full h-full object-cover" />
+                                            <span v-else class="text-xs font-bold text-amber-400">{{ rec.name.split(' ').map(n => n[0]).slice(0, 2).join('') }}</span>
+                                        </div>
+                                        <div>
+                                            <span class="font-bold text-slate-100 block">{{ rec.name }}</span>
+                                            <span class="text-[10px] text-amber-400 font-mono">{{ rec.employee_id_code }}</span>
+                                        </div>
                                     </div>
-                                    <div>
-                                        <span class="font-bold text-slate-100 block">{{ rec.name }}</span>
-                                        <span class="text-[10px] text-amber-400 font-mono">{{ rec.employee_id_code }}</span>
+                                </td>
+                                <td class="px-4 py-3.5 text-slate-400 text-xs">{{ rec.role }}</td>
+                                <td class="px-4 py-3.5 text-center">
+                                    <select
+                                        v-model="rec.shift"
+                                        class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-xs text-white focus:outline-none focus:border-amber-400"
+                                    >
+                                        <option v-for="sh in staffShifts" :key="sh.value" :value="sh.value">{{ sh.label }}</option>
+                                    </select>
+                                </td>
+                                <td class="px-4 py-3.5 text-center">
+                                    <div class="inline-flex rounded-xl border border-slate-800 p-0.5 bg-slate-950 gap-0.5">
+                                        <button type="button" @click="rec.status = 'present'" :class="['px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer', rec.status === 'present' ? 'bg-emerald-600 text-white shadow' : 'text-slate-400 hover:text-white']">আছে</button>
+                                        <button type="button" @click="rec.status = 'half_day'" :class="['px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer', rec.status === 'half_day' ? 'bg-amber-600 text-white shadow' : 'text-slate-400 hover:text-white']">হাফ</button>
+                                        <button type="button" @click="rec.status = 'leave'" :class="['px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer', rec.status === 'leave' ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white']">ছুটি</button>
+                                        <button type="button" @click="rec.status = 'absent'" :class="['px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer', rec.status === 'absent' ? 'bg-rose-600 text-white shadow' : 'text-slate-400 hover:text-white']">আসেনি</button>
                                     </div>
-                                </div>
-                            </td>
-                            <td class="px-4 py-3.5 text-slate-400 text-xs">{{ rec.role }}</td>
-                            <td class="px-4 py-3.5 text-center">
-                                <select
-                                    v-model="rec.shift"
-                                    class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-xs text-white focus:outline-none focus:border-amber-400"
-                                >
-                                    <option value="morning">☀️ Morning</option>
-                                    <option value="evening">🌙 Evening</option>
-                                </select>
-                            </td>
-                            <td class="px-4 py-3.5 text-center">
-                                <div class="inline-flex rounded-lg border border-slate-800 p-0.5 bg-slate-950">
-                                    <button
-                                        type="button"
-                                        @click="rec.status = 'present'"
-                                        :class="['px-3 py-1 rounded text-xs font-bold transition', rec.status === 'present' ? 'bg-emerald-600 text-white shadow' : 'text-slate-400 hover:text-slate-200']"
-                                    >
-                                        P
-                                    </button>
-                                    <button
-                                        type="button"
-                                        @click="rec.status = 'half_day'"
-                                        :class="['px-3 py-1 rounded text-xs font-bold transition', rec.status === 'half_day' ? 'bg-amber-600 text-white shadow' : 'text-slate-400 hover:text-slate-200']"
-                                    >
-                                        H
-                                    </button>
-                                    <button
-                                        type="button"
-                                        @click="rec.status = 'leave'"
-                                        :class="['px-3 py-1 rounded text-xs font-bold transition', rec.status === 'leave' ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-slate-200']"
-                                    >
-                                        L
-                                    </button>
-                                    <button
-                                        type="button"
-                                        @click="rec.status = 'absent'"
-                                        :class="['px-3 py-1 rounded text-xs font-bold transition', rec.status === 'absent' ? 'bg-rose-600 text-white shadow' : 'text-slate-400 hover:text-slate-200']"
-                                    >
-                                        A
-                                    </button>
-                                </div>
-                            </td>
-                            <td class="px-5 py-3.5">
-                                <input
-                                    v-model="rec.notes"
-                                    type="text"
-                                    placeholder="Optional note..."
-                                    class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
-                                />
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                                </td>
+                                <td class="px-5 py-3.5">
+                                    <div class="flex items-center gap-1.5">
+                                        <input
+                                            v-model="rec.notes"
+                                            type="text"
+                                            placeholder="কিছু লিখতে চাইলে..."
+                                            class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+                                        />
+                                        <VoiceField v-model="rec.notes" title="নোট বলুন" />
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
 
             <!-- Bottom Save Bar -->
-            <div class="flex justify-end pt-4">
+            <div class="flex justify-end pt-2">
                 <button
                     type="button"
                     @click="submitBulk"
                     :disabled="form.processing"
-                    class="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-xl shadow-emerald-950 transition active:scale-95"
+                    class="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-xl shadow-emerald-950 transition active:scale-95 cursor-pointer"
                 >
                     <Save class="w-4 h-4" />
-                    <span>Save All Attendance Records</span>
+                    <span>সব হাজিরা সেভ করুন</span>
                 </button>
             </div>
         </div>
     </AppLayout>
 </template>
-

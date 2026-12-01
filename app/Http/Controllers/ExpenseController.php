@@ -35,7 +35,7 @@ class ExpenseController extends Controller
     {
         $validated = $request->validate([
             'expense_date' => 'required|date',
-            'category' => 'required|in:electricity,gas,water,rent,transport,repairs,cleaning,marketing,other',
+            'category' => 'required|string|max:80',
             'amount' => 'required|numeric|min:0.01',
             'payment_account_id' => 'nullable|exists:financial_accounts,id',
             'payee' => 'nullable|string|max:150',

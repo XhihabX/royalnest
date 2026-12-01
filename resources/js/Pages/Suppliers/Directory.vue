@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue';
-import { Head, Link, useForm, router } from '@inertiajs/vue3';
+import { Head, Link, useForm, router, usePage } from '@inertiajs/vue3';
 import AppLayout from '../../Layouts/AppLayout.vue';
 import { 
     BookOpen, 
@@ -30,6 +30,16 @@ const props = defineProps({
 });
 
 const { t } = useI18n();
+const page = usePage();
+const supplierCategories = computed(() => page.props.appOptions?.supplier_categories || [
+    'Meat & Poultry',
+    'Vegetables & Produce',
+    'Spices & Dry Goods',
+    'Dairy & Bakery',
+    'Beverages & Cafe',
+    'Packaging & Disposables',
+    'Other',
+]);
 
 const search = ref(props.filters?.search || '');
 const category = ref(props.filters?.category || 'all');
@@ -231,14 +241,8 @@ const statusColors = {
                         @change="applyFilters"
                         class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-300 focus:outline-none focus:border-amber-500"
                     >
-                        <option value="all">All Categories</option>
-                        <option value="Meat & Poultry">Meat & Poultry</option>
-                        <option value="Vegetables & Produce">Vegetables & Produce</option>
-                        <option value="Spices & Dry Goods">Spices & Dry Goods</option>
-                        <option value="Dairy & Bakery">Dairy & Bakery</option>
-                        <option value="Beverages & Syrups">Beverages & Syrups</option>
-                        <option value="Packaging & Disposables">Packaging & Disposables</option>
-                        <option value="Other">Other</option>
+                        <option value="all">সব ক্যাটাগরি</option>
+                        <option v-for="cat in supplierCategories" :key="cat" :value="cat">{{ cat }}</option>
                     </select>
 
                     <select

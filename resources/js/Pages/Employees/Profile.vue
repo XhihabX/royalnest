@@ -19,6 +19,8 @@ import {
     Wallet
 } from 'lucide-vue-next';
 import { useI18n } from '../../Composables/useI18n';
+import VoiceInputButton from '@/Components/Voice/VoiceInputButton.vue';
+import VoiceField from '@/Components/Voice/VoiceField.vue';
 
 const props = defineProps({
     profile: Object,
@@ -37,6 +39,35 @@ const showAdvanceModal = ref(false);
 const showImageModal = ref(false);
 const viewImageUrl = ref('');
 const viewImageTitle = ref('');
+
+const quickAttForm = useForm({
+    employee_id: props.profile.employee.id,
+    attendance_date: new Date().toISOString().split('T')[0],
+    status: 'present',
+    shift: props.profile.employee.assigned_shift === 'evening' ? 'evening' : 'morning',
+    notes: '',
+});
+
+const submitQuickAttendance = () => {
+    quickAttForm.post('/employees/attendance', {
+        preserveScroll: true,
+        onSuccess: () => {
+            quickAttForm.notes = '';
+        },
+    });
+};
+
+const handleSalaryVoice = (parsed) => {
+    if (parsed.transaction_type === 'salary_advance') {
+        if (parsed.amount) advanceForm.amount = parsed.amount;
+        if (parsed.note) advanceForm.reason = parsed.note;
+        showAdvanceModal.value = true;
+    } else {
+        if (parsed.amount) paySalaryForm.amount = parsed.amount;
+        if (parsed.note) paySalaryForm.notes = parsed.note;
+        showPaySalaryModal.value = true;
+    }
+};
 
 const onMonthChange = () => {
     router.get(`/employees/${props.profile.employee.id}/profile`, {
@@ -158,23 +189,29 @@ const submitAdvance = () => {
                     </div>
                 </div>
 
-                <div v-if="!isVisitor" class="flex items-center gap-2">
+                <div v-if="!isVisitor" class="flex flex-wrap items-center gap-2">
+                    <VoiceInputButton
+                        context-type="salary"
+                        title="বেতন / অ্যাডভান্স ভয়েস"
+                        hint='যেমন: "বেতন ৫০০০ টাকা ক্যাশ" বা "অ্যাডভান্স ১০০০ টাকা"'
+                        @apply="handleSalaryVoice"
+                    />
                     <button
                         type="button"
                         @click="showPaySalaryModal = true"
-                        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shadow-lg shadow-emerald-950 transition active:scale-95"
+                        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg shadow-emerald-950 transition active:scale-95 cursor-pointer min-h-[40px]"
                     >
                         <DollarSign class="w-4 h-4" />
-                        <span>Disburse Salary</span>
+                        <span>বেতন দিন</span>
                     </button>
 
                     <button
                         type="button"
                         @click="showAdvanceModal = true"
-                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium transition"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold transition cursor-pointer min-h-[40px]"
                     >
                         <Send class="w-4 h-4 text-amber-400" />
-                        <span>Issue Advance</span>
+                        <span>অ্যাডভান্স দিন</span>
                     </button>
                 </div>
                 <div v-else class="px-3 py-1.5 rounded-xl bg-purple-950/60 border border-purple-800 text-purple-300 text-xs font-bold">
@@ -295,6 +332,33 @@ const submitAdvance = () => {
 
             <!-- Tab 2: Attendance Calendar -->
             <div v-show="activeTab === 'attendance'" class="space-y-4">
+                <!-- Quick Mark/Edit Any Date Attendance -->
+                <form v-if="!isVisitor" @submit.prevent="submitQuickAttendance" class="bg-slate-900 border border-amber-500/30 rounded-2xl p-4 flex flex-wrap items-end gap-3 text-xs">
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">তারিখ</label>
+                        <input v-model="quickAttForm.attendance_date" type="date" required class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-amber-400 font-mono" />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">হাজিরা</label>
+                        <select v-model="quickAttForm.status" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-white">
+                            <option value="present">আছে (Present)</option>
+                            <option value="half_day">হাফ ডে</option>
+                            <option value="leave">ছুটি</option>
+                            <option value="absent">আসেনি</option>
+                        </select>
+                    </div>
+                    <div class="flex-1 min-w-[160px]">
+                        <label class="block text-[11px] text-slate-400 mb-1">নোট</label>
+                        <div class="flex items-center gap-1">
+                            <input v-model="quickAttForm.notes" type="text" placeholder="যেমন: দেরিতে এসেছে..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-white" />
+                            <VoiceField v-model="quickAttForm.notes" />
+                        </div>
+                    </div>
+                    <button type="submit" :disabled="quickAttForm.processing" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer">
+                        হাজিরা সেভ
+                    </button>
+                </form>
+
                 <!-- Attendance Stats Banner -->
                 <div class="grid grid-cols-4 gap-3 bg-slate-900 border border-slate-800 rounded-2xl p-4">
                     <div class="text-center">

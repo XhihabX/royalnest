@@ -4,6 +4,7 @@ import { useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { ClipboardCheck, Plus, AlertTriangle, CheckCircle2, Trash2 } from 'lucide-vue-next';
 import { useI18n } from '@/Composables/useI18n';
+import VoiceInputButton from '@/Components/Voice/VoiceInputButton.vue';
 
 const { t } = useI18n();
 
@@ -36,6 +37,27 @@ const removeItem = (index) => {
     }
 };
 
+const handleVoiceApply = (parsed) => {
+    const detectedItems = (parsed.items && parsed.items.length > 0) ? parsed.items : [];
+    if (detectedItems.length === 0 && (parsed.item_name || parsed.name) && parsed.quantity) {
+        detectedItems.push({ item_name: parsed.item_name || parsed.name, quantity: parsed.quantity });
+    }
+    if (detectedItems.length > 0 && props.products) {
+        form.items = detectedItems.map(it => {
+            const searchName = (it.item_name || '').toLowerCase();
+            const found = props.products.find(p => p.name.toLowerCase().includes(searchName))
+                || props.products.find(p => searchName.includes(p.name.toLowerCase()));
+            return {
+                product_id: found ? found.id : '',
+                counted_quantity: it.quantity,
+                adjustment_reason: it.notes || '',
+            };
+        });
+    }
+    if (parsed.note) form.notes = parsed.note;
+    showModal.value = true;
+};
+
 const openModal = () => {
     form.reset();
     form.items = [{ product_id: '', counted_quantity: '', adjustment_reason: '' }];
@@ -61,13 +83,21 @@ const submit = () => {
                 </p>
             </div>
 
-            <button 
-                @click="openModal"
-                class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs flex items-center space-x-1.5 shadow-lg shadow-amber-500/10 transition cursor-pointer"
-            >
-                <Plus class="w-4 h-4" />
-                <span>{{ t('new_stock_count', 'New Count Session') }}</span>
-            </button>
+            <div class="flex items-center gap-2">
+                <VoiceInputButton
+                    context-type="stock_counts"
+                    title="স্টক গণনা ভয়েস"
+                    hint='যেমন: "আলু ১২ কেজি, তেল ৫ লিটার, চিনি ৮ কেজি"'
+                    @apply="handleVoiceApply"
+                />
+                <button 
+                    @click="openModal"
+                    class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs flex items-center space-x-1.5 shadow-lg shadow-amber-500/10 transition cursor-pointer min-h-[40px]"
+                >
+                    <Plus class="w-4 h-4" />
+                    <span>{{ t('new_stock_count', 'নতুন স্টক গুনে মিলান') }}</span>
+                </button>
+            </div>
         </div>
 
         <!-- Stock Counts Table -->

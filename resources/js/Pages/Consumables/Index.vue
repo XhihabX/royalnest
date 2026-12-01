@@ -4,6 +4,7 @@ import { useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { PackageCheck, Plus, Calendar, Clock } from 'lucide-vue-next';
 import { useI18n } from '@/Composables/useI18n';
+import VoiceInputButton from '@/Components/Voice/VoiceInputButton.vue';
 
 const { t } = useI18n();
 
@@ -32,6 +33,21 @@ const onProductSelect = () => {
     }
 };
 
+const handleVoiceApply = (parsed) => {
+    openModal();
+    if (parsed.item_name && props.consumables) {
+        const q = parsed.item_name.toLowerCase();
+        const found = props.consumables.find(c => c.name.toLowerCase().includes(q));
+        if (found) {
+            form.product_id = found.id;
+            onProductSelect();
+        }
+    }
+    if (parsed.duration_days) form.duration_days = parsed.duration_days;
+    if (parsed.amount) form.total_cost = parsed.amount;
+    if (parsed.note) form.notes = parsed.note;
+};
+
 const openModal = () => {
     form.reset();
     form.duration_days = 4;
@@ -57,13 +73,21 @@ const submit = () => {
                 </p>
             </div>
 
-            <button 
-                @click="openModal"
-                class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs flex items-center space-x-1.5 shadow-lg shadow-amber-500/10 transition cursor-pointer"
-            >
-                <Plus class="w-4 h-4" />
-                <span>{{ t('allocate_consumable', 'New Allocation Schedule') }}</span>
-            </button>
+            <div class="flex items-center gap-2">
+                <VoiceInputButton
+                    context-type="consumables"
+                    title="সামগ্রী ভয়েস এন্ট্রি"
+                    hint='যেমন: "টিস্যু ৪ দিন ১২০ টাকা"'
+                    @apply="handleVoiceApply"
+                />
+                <button 
+                    @click="openModal"
+                    class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs flex items-center space-x-1.5 shadow-lg shadow-amber-500/10 transition cursor-pointer min-h-[40px]"
+                >
+                    <Plus class="w-4 h-4" />
+                    <span>{{ t('allocate_consumable', 'নতুন এন্ট্রি') }}</span>
+                </button>
+            </div>
         </div>
 
         <!-- Table of Allocations -->

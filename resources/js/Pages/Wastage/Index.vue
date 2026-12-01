@@ -1,12 +1,22 @@
 <script setup>
-import { ref } from 'vue';
-import { useForm } from '@inertiajs/vue3';
+import { ref, computed } from 'vue';
+import { useForm, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { Trash2, Plus, AlertCircle } from 'lucide-vue-next';
 import { useI18n } from '@/Composables/useI18n';
 import VoiceInputButton from '@/Components/Voice/VoiceInputButton.vue';
+import VoiceField from '@/Components/Voice/VoiceField.vue';
+import QuickAddOption from '@/Components/QuickAddOption.vue';
 
 const { t } = useI18n();
+const page = usePage();
+const wastageReasons = computed(() => page.props.appOptions?.wastage_reasons || [
+    { value: 'spoiled', label: 'পচে নষ্ট হয়েছে' },
+    { value: 'expired', label: 'ডেট শেষ' },
+    { value: 'burnt', label: 'রান্নায় পুড়ে গেছে' },
+    { value: 'accidental_loss', label: 'পড়ে নষ্ট হয়েছে' },
+    { value: 'other', label: 'অন্য কারণ' },
+]);
 
 const props = defineProps({
     wastages: Array,
@@ -162,17 +172,16 @@ const submit = () => {
                         </div>
 
                         <div>
-                            <label class="block text-slate-300 font-medium mb-1">Reason *</label>
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="block text-slate-300 font-medium">কেন নষ্ট হলো *</label>
+                                <QuickAddOption group="wastage_reasons" button-label="নতুন কারণ" placeholder="নতুন কারণ..." />
+                            </div>
                             <select 
                                 v-model="form.reason" 
                                 required
                                 class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white focus:border-amber-500 focus:outline-none"
                             >
-                                <option value="spoiled">Spoiled / Rotten</option>
-                                <option value="expired">Expired Date</option>
-                                <option value="burnt">Burnt in Cooking</option>
-                                <option value="accidental_loss">Accidental Drop/Spill</option>
-                                <option value="other">Other Loss</option>
+                                <option v-for="r in wastageReasons" :key="r.value" :value="r.value">{{ r.label }}</option>
                             </select>
                         </div>
                     </div>

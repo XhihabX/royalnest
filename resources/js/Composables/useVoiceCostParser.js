@@ -68,13 +68,13 @@ export function useVoiceCostParser() {
       recognition.onerror = (event) => {
         isListening.value = false;
         if (event.error === 'not-allowed') {
-          errorMessage.value = 'Microphone permission was denied. Please allow microphone access in your browser settings.';
+          errorMessage.value = 'মাইক্রোফোন পারমিশন দেওয়া নেই। ব্রাউজার সেটিংস থেকে মাইক চালু করুন।';
         } else if (event.error === 'no-speech') {
-          errorMessage.value = 'No speech detected. Please press the mic and speak clearly.';
+          errorMessage.value = 'কোনো কথা শোনা যায়নি। মাইকে চাপ দিয়ে স্পষ্ট করে বলুন।';
         } else if (event.error === 'network') {
-          errorMessage.value = 'Network error during speech recognition. Check your connection or use manual input.';
+          errorMessage.value = 'নেটওয়ার্ক সমস্যা হয়েছে। ইন্টারনেট চেক করুন বা লিখে দিন।';
         } else {
-          errorMessage.value = `Voice error: ${event.error}`;
+          errorMessage.value = `ভয়েস সমস্যা: ${event.error}`;
         }
       };
 
@@ -232,6 +232,11 @@ export function useVoiceCostParser() {
       payment_method: 'cash',
       reason: 'spoiled',
       counted_closing_cash: null,
+      phone: '',
+      role: '',
+      duration_days: null,
+      transfer_direction: 'transfer',
+      attendance_records: [],
       items: [],
       notes: spokenText,
     };
@@ -395,42 +400,191 @@ export function useVoiceCostParser() {
     }
 
     // -------------------------------------------------------------
-    // CONTEXT: ATTENDANCE & EMPLOYEES
+    // CONTEXT: ATTENDANCE (Supports MULTIPLE workers in one sentence!)
+    // Example: "রহিম আছে, করিম হাফ ডে, জামাল আসেনি, সালাম ছুটি"
     // -------------------------------------------------------------
-    if (context === 'attendance' || context === 'employees') {
+    if (context === 'attendance') {
       result.transaction_type = 'attendance';
 
-      // Detect shift
-      if (/সকাল|মর্নিং|morning|day/i.test(text)) {
-        result.shift = 'morning';
-      } else if (/বিকাল|সন্ধ্যা|ইভনিং|রাত|নাইট|evening|night/i.test(text)) {
+      const segments = text.split(/[,،\n]|এবং|আর/);
+      const records = [];
+
+      for (const seg of segments) {
+        const s = seg.trim();
+        if (!s) continue;
+
+        let shift = null;
+        if (/সকাল|মর্নিং|morning|day/i.test(s)) shift = 'morning';
+        else if (/বিকাল|সন্ধ্যা|ইভনিং|রাত|নাইট|evening|night/i.test(s)) shift = 'evening';
+
+        let attStatus = 'present';
+        if (/অনুপস্থিত|আসেনি|আসে\s*নি|নাই|এবসেন্ট|absent/i.test(s)) {
+          attStatus = 'absent';
+        } else if (/ছুটি|লিভ|leave/i.test(s)) {
+          attStatus = 'leave';
+        } else if (/হাফ|অর্ধেক|আধা|half/i.test(s)) {
+          attStatus = 'half_day';
+        }
+
+        const cleanedName = s
+          .replace(/(?:সকাল|সকালের|মর্নিং|morning|day|বিকাল|বিকালের|সন্ধ্যা|ইভনিং|রাত|রাতের|নাইট|evening|night|উপস্থিত|হাজির|আছে|আসছে|এসেছে|present|অনুপস্থিত|আসেনি|আসে\s*নি|নাই|এবসেন্ট|absent|ছুটি|ছুটিতে|লিভ|leave|হাফ\s*ডে|হাফ|অর্ধেক|আধা|half|শিফট|শিফটে|ডিউটি|আজ|আজকে)/gi, '')
+          .trim();
+
+        if (cleanedName) {
+          records.push({
+            name: cleanedName,
+            status: attStatus,
+            shift: shift || 'morning',
+            notes: s,
+          });
+        }
+      }
+
+      if (records.length > 0) {
+        result.attendance_records = records;
+        result.item_name = records[0].name;
+        result.name = records[0].name;
+        result.attendance_status = records[0].status;
+        result.shift = records[0].shift;
+      }
+
+      return result;
+    }
+
+    // -------------------------------------------------------------
+    // CONTEXT: EMPLOYEES (Add new worker profile)
+    // Example: "করিম, শেফ, ফোন ০১৭১২৩৪৫৬৭৮, বেতন ১৫০০০ টাকা"
+    // -------------------------------------------------------------
+    if (context === 'employees') {
+      result.transaction_type = 'employee';
+
+      let normalized = text;
+      for (const [bn, en] of Object.entries(bnDigitMap)) {
+        normalized = normalized.replaceAll(bn, en);
+      }
+
+      // Phone number
+      const phoneMatch = normalized.match(/(01\d{9}|\+?8801\d{9})/);
+      if (phoneMatch) {
+        result.phone = phoneMatch[1];
+      }
+
+      // Shift
+      if (/বিকাল|সন্ধ্যা|ইভনিং|রাত|নাইট|evening|night/i.test(text)) {
         result.shift = 'evening';
-      }
-
-      // Detect attendance status
-      if (/অনুপস্থিত|এবসেন্ট|absent/i.test(text)) {
-        result.attendance_status = 'absent';
-      } else if (/ছুটি|leave/i.test(text)) {
-        result.attendance_status = 'leave';
-      } else if (/হাফ|অর্ধেক|half/i.test(text)) {
-        result.attendance_status = 'half_day';
+      } else if (/দুই|উভয়|উভয়|ফুল|both|full/i.test(text)) {
+        result.shift = 'both';
       } else {
-        result.attendance_status = 'present';
+        result.shift = 'morning';
       }
 
-      // Extract worker name: words before shift or status
-      const nameParts = text.replace(/(?:সকাল|মর্নিং|morning|day|বিকাল|সন্ধ্যা|ইভনিং|রাত|নাইট|evening|night|উপস্থিত|হাজির|present|অনুপস্থিত|এবসেন্ট|absent|ছুটি|leave|হাফ|অর্ধেক|half|শিফট|শিফটে)/gi, '').trim();
-      if (nameParts) {
-        result.item_name = nameParts.split(/\s+/)[0];
-        result.name = result.item_name;
+      // Salary
+      const salMatch = text.match(/(?:বেতন|মজুরি|স্যালারি|salary)\s*([^,]+?)(?:\s*টাকা|$)/i)
+        || text.match(/([^\s,]+(?:\s+[^\s,]+)?)\s*টাকা/i);
+      if (salMatch) {
+        result.amount = parseNumber(salMatch[1]);
       }
 
-      // Extract optional salary/advance amount if mentioned
-      const amtMatch = text.match(/([^\s]+(?:\s+[^\s]+)?)\s*টাকা/);
+      // Common role keywords
+      const roleMatch = text.match(/(হেড\s*কুক|কুক|শেফ|বাবুর্চি|হেল্পার|ওয়েটার|ওয়েটার|সার্ভিস|ক্যাশিয়ার|ক্যাশিয়ার|ক্লিনার|ম্যানেজার|ডেলিভারি|chef|cook|waiter|helper|cashier|cleaner|manager)/i);
+      if (roleMatch) {
+        result.role = roleMatch[1];
+      }
+
+      // Name: first chunk before comma or keywords
+      const firstPart = spokenText.split(/[,،]/)[0]
+        .replace(/(?:ফোন|মোবাইল|নম্বর|বেতন|মজুরি|স্যালারি|সকাল|রাত|শিফট|টাকা|হেড\s*কুক|কুক|শেফ|বাবুর্চি|হেল্পার|ওয়েটার|ওয়েটার|ক্যাশিয়ার|ক্লিনার|ম্যানেজার|\d+|০|১|২|৩|৪|৫|৬|৭|৮|৯)/gi, '')
+        .trim();
+      result.item_name = firstPart || spokenText.split(/\s+/)[0] || '';
+      result.name = result.item_name;
+
+      return result;
+    }
+
+    // -------------------------------------------------------------
+    // CONTEXT: PRODUCTS (Add new ingredient / item)
+    // Example: "মুরগি কেজি ২২০ টাকা" or "সয়াবিন তেল লিটার ১৮৫ টাকা"
+    // -------------------------------------------------------------
+    if (context === 'products') {
+      result.transaction_type = 'product';
+      result.unit = extractUnit(text);
+
+      const priceMatch = text.match(/(?:দাম|রেট|টাকা|price)?\s*([^\s,]+(?:\s+[^\s,]+)?)\s*টাকা/i);
+      if (priceMatch) {
+        result.amount = parseNumber(priceMatch[1]);
+        result.unit_price = result.amount;
+      }
+
+      const nameClean = spokenText
+        .replace(/(?:কেজি|গ্রাম|লিটার|পিস|বস্তা|প্যাকেট|দাম|রেট|টাকা|kg|liter|pcs|প্রতি|\d+|০|১|২|৩|৪|৫|৬|৭|৮|৯)/gi, '')
+        .trim();
+      result.item_name = nameClean;
+      result.name = nameClean;
+
+      return result;
+    }
+
+    // -------------------------------------------------------------
+    // CONTEXT: STOCK COUNTS (Physical count multiple items)
+    // Example: "আলু ১২ কেজি, তেল ৫ লিটার, চিনি ৮ কেজি"
+    // -------------------------------------------------------------
+    if (context === 'stock_counts') {
+      return parseCostSpeech(spokenText, 'consumption');
+    }
+
+    // -------------------------------------------------------------
+    // CONTEXT: CONSUMABLES (Multi-day consumables allocation)
+    // Example: "টিস্যু ৪ দিন ১২০ টাকা"
+    // -------------------------------------------------------------
+    if (context === 'consumables') {
+      result.transaction_type = 'consumable';
+      const daysMatch = text.match(/([^\s,]+)\s*(?:দিন|দিনে|দিনের|days|day)/i);
+      if (daysMatch) {
+        result.duration_days = parseNumber(daysMatch[1]);
+      }
+      const amtMatch = text.match(/([^\s,]+(?:\s+[^\s,]+)?)\s*টাকা/i);
       if (amtMatch) {
         result.amount = parseNumber(amtMatch[1]);
       }
+      const cleanName = spokenText
+        .replace(/(?:দিন|দিনে|দিনের|days|day|টাকা|খরচ|\d+|০|১|২|৩|৪|৫|৬|৭|৮|৯)/gi, '')
+        .trim();
+      result.item_name = cleanName;
+      result.name = cleanName;
+      return result;
+    }
 
+    // -------------------------------------------------------------
+    // CONTEXT: ACCOUNTS (Deposit, Withdrawal, Transfer)
+    // Example: "ক্যাশ থেকে বিকাশে ৫০০০ টাকা" or "জমা ১০০০০ টাকা"
+    // -------------------------------------------------------------
+    if (context === 'accounts') {
+      result.transaction_type = 'account';
+      if (/ট্রান্সফার|পাঠিয়েছি|পাঠালাম|থেকে|transfer/i.test(text)) {
+        result.transfer_direction = 'transfer';
+      } else if (/তুললাম|উত্তোলন|খরচ|withdraw/i.test(text)) {
+        result.transfer_direction = 'withdrawal';
+      } else {
+        result.transfer_direction = 'deposit';
+      }
+      const amtMatch = text.match(/([^\s,]+(?:\s+[^\s,]+)?)\s*টাকা/i);
+      if (amtMatch) {
+        result.amount = parseNumber(amtMatch[1]);
+      }
+      result.item_name = spokenText;
+      return result;
+    }
+
+    // -------------------------------------------------------------
+    // CONTEXT: SALARY / ADVANCE (On worker profile)
+    // Example: "বেতন ৫০০০ টাকা ক্যাশ" or "অ্যাডভান্স ১০০০ টাকা"
+    // -------------------------------------------------------------
+    if (context === 'salary') {
+      result.transaction_type = /অগ্রিম|অ্যাডভান্স|এডভান্স|দাদন|advance/i.test(text) ? 'salary_advance' : 'salary_payment';
+      const amtMatch = text.match(/([^\s,]+(?:\s+[^\s,]+)?)\s*টাকা/i) || text.match(/(\d+(?:\.\d+)?)/);
+      if (amtMatch) {
+        result.amount = parseNumber(amtMatch[1]);
+      }
       return result;
     }
 

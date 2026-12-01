@@ -32,7 +32,9 @@ import {
     Archive,
     UserCog,
     ChefHat,
-    CircleDot
+    CircleDot,
+    Sliders,
+    DollarSign
 } from 'lucide-vue-next';
 import { useI18n } from '../Composables/useI18n';
 import VoiceInputButton from '@/Components/Voice/VoiceInputButton.vue';
@@ -83,33 +85,35 @@ const coreNav = computed(() => [
 
 // 2. Kitchen & Inventory Group
 const kitchenItems = computed(() => [
-    { label: t('purchases', 'Stock In / Purchases'), desc: 'Supplier bills & receiving', href: '/purchases', icon: Truck },
-    { label: t('consumption', 'Kitchen Usage (FIFO)'), desc: 'Daily ingredient deduction', href: '/consumption', icon: Flame },
-    { label: t('products', 'Ingredients Catalog'), desc: 'Unit costs & stock alerts', href: '/products', icon: Boxes },
-    { label: t('wastage', 'Wastage & Spoilage'), desc: 'Burnt/expired waste trace', href: '/wastage', icon: Trash2 },
-    { label: t('consumables', 'Consumables Allocation'), desc: 'Gas, packaging, cleaning', href: '/consumables', icon: PackageCheck },
-    { label: t('stock_counts', 'Physical Stock Count'), desc: 'Drawer & shelf audit', href: '/stock-counts', icon: ClipboardCheck },
-    { label: t('ledger', 'Stock Movement Ledger'), desc: 'Immutable audit trail', href: '/ledger', icon: Layers },
+    { label: t('purchases', 'বাজার ও মাল কেনা'), desc: 'মহাজনের বিল ও মাল তোলা', href: '/purchases', icon: Truck },
+    { label: t('consumption', 'কিচেন খরচ'), desc: 'রোজ কিচেনে কী লাগল', href: '/consumption', icon: Flame },
+    { label: t('products', 'মালপত্র ও স্টক'), desc: 'দাম ও কম স্টক অ্যালার্ট', href: '/products', icon: Boxes },
+    { label: t('wastage', 'নষ্ট মাল'), desc: 'পচা বা পুড়ে যাওয়া মাল', href: '/wastage', icon: Trash2 },
+    { label: t('consumables', 'অন্যান্য সামগ্রী'), desc: 'গ্যাস, টিস্যু, প্যাকেজিং', href: '/consumables', icon: PackageCheck },
+    { label: t('stock_counts', 'স্টক মেলানো'), desc: 'হাতে গুনে স্টক চেক', href: '/stock-counts', icon: ClipboardCheck },
+    { label: t('ledger', 'স্টক আসা-যাওয়া'), desc: 'সব মালের আসা-যাওয়ার হিসাব', href: '/ledger', icon: Layers },
 ]);
 
 // 3. Team & Suppliers Group
 const teamItems = computed(() => [
-    { label: t('employees', 'Staff & Payroll'), desc: 'Attendance, salary & hold deposit', href: '/employees', icon: Users, badge: unmarkedStaffCount.value },
-    { label: t('bulk_attendance', 'Bulk Daily Roll Call'), desc: 'One-click staff check-in', href: '/employees/attendance/bulk', icon: CircleDot, badge: unmarkedStaffCount.value },
-    { label: t('suppliers', 'Active Suppliers & Dues'), desc: 'Pay balances & advances', href: '/suppliers/active', icon: Store },
-    { label: t('supplier_directory', 'Supplier Directory'), desc: 'Contacts & price catalogs', href: '/suppliers/directory', icon: Store },
+    { label: t('employees', 'স্টাফ ও প্রোফাইল'), desc: 'স্টাফ লিস্ট, হাজিরা ও তথ্য', href: '/employees', icon: Users, badge: unmarkedStaffCount.value },
+    { label: t('bulk_attendance', 'আজকের হাজিরা'), desc: 'একসাথে সবার হাজিরা দিন', href: '/employees/attendance/bulk', icon: CircleDot, badge: unmarkedStaffCount.value },
+    { label: t('payroll_report', 'বেতন ও কাজের রিপোর্ট'), desc: 'কে কয়দিন কাজ করেছে ও বাকি', href: '/employees/payroll', icon: DollarSign },
+    { label: t('suppliers', 'মহাজন ও বাকি হিসাব'), desc: 'বাকি শোধ ও অ্যাডভান্স', href: '/suppliers/active', icon: Store },
+    { label: t('supplier_directory', 'সব মহাজনের তালিকা'), desc: 'ফোন নম্বর ও মালের দাম', href: '/suppliers/directory', icon: Store },
 ]);
 
 // 4. Finance & Reports Group
 const financeItems = computed(() => [
-    { label: t('cash_reconciliation', 'Cash Drawer Reconciliation'), desc: 'Audit closing physical cash', href: '/cash-reconciliation', icon: Calculator },
-    { label: t('expenses', 'Operating Expenses'), desc: 'Rent, electricity, repairs', href: '/expenses', icon: Receipt },
-    { label: t('accounts', 'Cash Drawer & Bank'), desc: 'Transfers & balance ledger', href: '/accounts', icon: Landmark },
-    { label: t('reports', 'Daily Profit & Loss'), desc: 'True Net Profit statement', href: '/reports/profit-loss', icon: TrendingUp },
-    { label: t('transactions_report', 'Purchases & Expense History'), desc: 'Daily accounting ledger', href: '/reports/transactions', icon: Receipt },
-    { label: t('audit_logs', 'Activity Audit Trail'), desc: 'Tamper-proof user logs', href: '/audit-logs', icon: ShieldCheck },
-    { label: t('recycle_bin', 'Recycle Bin'), desc: 'Restore deleted records', href: '/recycle-bin', icon: Archive },
-    { label: t('users', 'User Roles & Access'), desc: 'Admin, manager, viewer', href: '/users', icon: UserCog },
+    { label: t('cash_reconciliation', 'ক্যাশ মিলানো'), desc: 'রাতে ক্যাশ বাক্স গুনে মিলান', href: '/cash-reconciliation', icon: Calculator },
+    { label: t('expenses', 'দোকান খরচ'), desc: 'ভাড়া, বিদ্যুৎ, গ্যাস, মেরামত', href: '/expenses', icon: Receipt },
+    { label: t('accounts', 'ক্যাশ ও ব্যাংক'), desc: 'ক্যাশ, বিকাশ, নগদ ও ব্যাংক', href: '/accounts', icon: Landmark },
+    { label: t('reports', 'লাভ-ক্ষতি রিপোর্ট'), desc: 'দিন বা মাসের আসল লাভ', href: '/reports/profit-loss', icon: TrendingUp },
+    { label: t('transactions_report', 'খরচ ও বাজারের হিস্টোরি'), desc: 'সব লেনদেনের তালিকা', href: '/reports/transactions', icon: Receipt },
+    { label: t('settings', 'কাস্টম সেটিংস'), desc: 'পদবী, বিভাগ, খাত ও মাপ সাজান', href: '/settings', icon: Sliders },
+    { label: t('audit_logs', 'কে কী করেছে (লগ)'), desc: 'সব কাজের রেকর্ড', href: '/audit-logs', icon: ShieldCheck },
+    { label: t('recycle_bin', 'ডিলিট করা তথ্য'), desc: 'মুছে ফেলা তথ্য ফেরত আনুন', href: '/recycle-bin', icon: Archive },
+    { label: t('users', 'অ্যাডমিন / ম্যানেজার'), desc: 'কে সফটওয়্যারে ঢুকতে পারবে', href: '/users', icon: UserCog },
 ]);
 
 const isActive = (href) => {
@@ -384,7 +388,7 @@ const handleGlobalVoiceApply = (parsed) => {
                     <!-- Right: Quick Status Tag -->
                     <div class="hidden lg:flex items-center space-x-2 text-[11px] text-slate-400 font-medium">
                         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                        <span>রিয়েল-টাইম FIFO ও ক্যাশ সমন্বয় সক্রিয়</span>
+                        <span>লাইভ স্টক ও ক্যাশ হিসাব চালু আছে</span>
                     </div>
                 </div>
             </div>
