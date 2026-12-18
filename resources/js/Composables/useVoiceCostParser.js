@@ -29,84 +29,235 @@ export function useVoiceCostParser() {
   const interimTranscript = ref('');
   const voiceLanguage = ref('bn-BD'); // 'bn-BD' or 'en-US'
   const errorMessage = ref(null);
+  const statusText = ref('প্রস্তুত');
   const isSupported = ref(false);
 
   let recognition = null;
+  let manualStop = false;
+  let continuousMode = false;
+  let restartTimer = null;
+  let micPermissionChecked = false;
 
-  // Check browser support
-  if (typeof window !== 'undefined') {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (SpeechRecognition) {
-      isSupported.value = true;
-      recognition = new SpeechRecognition();
-      recognition.continuous = false;
-      recognition.interimResults = true;
+  const getSpeechRecognitionCtor = () => {
+    if (typeof window === 'undefined') return null;
+    return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  };
 
-      recognition.onstart = () => {
-        isListening.value = true;
-        errorMessage.value = null;
-      };
-
-      recognition.onresult = (event) => {
-        let interim = '';
-        let final = '';
-
-        for (let i = event.resultIndex; i < event.results.length; ++i) {
-          if (event.results[i].isFinal) {
-            final += event.results[i][0].transcript;
-          } else {
-            interim += event.results[i][0].transcript;
-          }
-        }
-
-        if (final) {
-          transcript.value = final;
-        }
-        interimTranscript.value = interim;
-      };
-
-      recognition.onerror = (event) => {
-        isListening.value = false;
-        if (event.error === 'not-allowed') {
-          errorMessage.value = 'মাইক্রোফোন পারমিশন দেওয়া নেই। ব্রাউজার সেটিংস থেকে মাইক চালু করুন।';
-        } else if (event.error === 'no-speech') {
-          errorMessage.value = 'কোনো কথা শোনা যায়নি। মাইকে চাপ দিয়ে স্পষ্ট করে বলুন।';
-        } else if (event.error === 'network') {
-          errorMessage.value = 'নেটওয়ার্ক সমস্যা হয়েছে। ইন্টারনেট চেক করুন বা লিখে দিন।';
-        } else {
-          errorMessage.value = `ভয়েস সমস্যা: ${event.error}`;
-        }
-      };
-
-      recognition.onend = () => {
-        isListening.value = false;
-        interimTranscript.value = '';
-      };
-    }
+  if (getSpeechRecognitionCtor()) {
+    isSupported.value = true;
   }
 
-  const startListening = () => {
-    if (!recognition) {
-      errorMessage.value = 'Speech recognition is not supported in this browser. Please use Chrome, Edge, or Safari.';
-      return;
+  const checkSecureContext = () => {
+    if (typeof window === 'undefined') return false;
+    if (window.isSecureContext) return true;
+    const host = window.location?.hostname || '';
+    return host === 'localhost' || host === '127.0.0.1';
+  };
+
+  const ensureMicPermission = async () => {
+    if (micPermissionChecked) return true;
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      return true; // Let SpeechRecognition handle permission natively
     }
-
-    transcript.value = '';
-    interimTranscript.value = '';
-    errorMessage.value = null;
-    recognition.lang = voiceLanguage.value;
-
     try {
-      recognition.start();
-    } catch (e) {
-      console.warn('Speech recognition already started or failed', e);
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((t) => t.stop());
+      micPermissionChecked = true;
+      return true;
+    } catch (err) {
+      const name = err?.name || '';
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        errorMessage.value = 'মাইক্রোফোন পারমিশন বন্ধ আছে। ব্রাউজারের অ্যাড্রেস বারে লক আইকনে চাপ দিয়ে Microphone Allow করুন।';
+      } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        errorMessage.value = 'কোনো মাইক্রোফোন পাওয়া যায়নি। ফোনের বা পিসির মাইক চেক করুন।';
+      } else if (name === 'NotReadableError') {
+        errorMessage.value = 'মাইক্রোফোন অন্য কোনো অ্যাপ ব্যবহার করছে। ওটা বন্ধ করে আবার চেষ্টা করুন।';
+      } else {
+        errorMessage.value = `মাইক্রোফোন চালু করা যায়নি (${name || 'unknown'})। নিচের বক্সে সরাসরি লিখুন বা কীবোর্ডের মাইক ব্যবহার করুন।`;
+      }
+      return false;
     }
   };
 
-  const stopListening = () => {
-    if (recognition && isListening.value) {
-      recognition.stop();
+  const spawnAndStart = () => {
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor) {
+      errorMessage.value = 'এই ব্রাউজারে সরাসরি ভয়েস সাপোর্ট নেই। Chrome / Edge ব্যবহার করুন, অথবা নিচের বক্সে কীবোর্ডের মাইক দিয়ে বলুন।';
       isListening.value = false;
+      statusText.value = 'সাপোর্ট নেই';
+      return;
+    }
+
+    if (recognition) {
+      try {
+        recognition.onstart = null;
+        recognition.onresult = null;
+        recognition.onerror = null;
+        recognition.onend = null;
+        recognition.abort();
+      } catch {
+        // Ignore abort cleanup error
+      }
+      recognition = null;
+    }
+
+    const rec = new Ctor();
+    rec.lang = voiceLanguage.value;
+    rec.continuous = continuousMode;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+
+    rec.onstart = () => {
+      isListening.value = true;
+      errorMessage.value = null;
+      statusText.value = 'শুনছি — স্পষ্ট করে বলুন...';
+    };
+
+    rec.onresult = (event) => {
+      let interim = '';
+      let finalChunk = '';
+
+      for (let i = event.resultIndex; i < event.results.length; ++i) {
+        const piece = event.results[i]?.[0]?.transcript || '';
+        if (event.results[i].isFinal) {
+          finalChunk += ' ' + piece;
+        } else {
+          interim += piece;
+        }
+      }
+
+      const cleanedFinal = finalChunk.trim();
+      if (cleanedFinal) {
+        transcript.value = transcript.value ? `${transcript.value} ${cleanedFinal}`.trim() : cleanedFinal;
+      }
+      interimTranscript.value = interim.trim();
+    };
+
+    rec.onerror = (event) => {
+      const code = event?.error || 'unknown';
+      if (code === 'aborted' && manualStop) {
+        return;
+      }
+      if (code === 'no-speech') {
+        if (continuousMode && !manualStop) {
+          statusText.value = 'কোনো কথা শোনা যায়নি — আবার বলুন...';
+          return; // Let onend auto-restart smoothly
+        }
+        errorMessage.value = 'কোনো কথা শোনা যায়নি। মাইকে চাপ দিয়ে একটু জোরে ও স্পষ্ট করে বলুন।';
+      } else if (code === 'not-allowed' || code === 'service-not-allowed') {
+        manualStop = true;
+        errorMessage.value = 'মাইক্রোফোন পারমিশন দেওয়া নেই। ব্রাউজার সেটিংস থেকে মাইক Allow করুন।';
+      } else if (code === 'audio-capture') {
+        manualStop = true;
+        errorMessage.value = 'মাইক্রোফোন পাওয়া যায়নি বা অন্য অ্যাপে চালু আছে।';
+      } else if (code === 'network') {
+        manualStop = true;
+        errorMessage.value = 'ইন্টারনেট বা স্পিচ সার্ভারে সমস্যা হয়েছে। নেট চেক করে আবার চেষ্টা করুন বা লিখে দিন।';
+      } else {
+        manualStop = true;
+        errorMessage.value = `ভয়েস সমস্যা (${code})। আবার চেষ্টা করুন বা নিচের বক্সে কীবোর্ডের মাইক ব্যবহার করুন।`;
+      }
+      isListening.value = false;
+      statusText.value = 'প্রস্তুত';
+    };
+
+    rec.onend = () => {
+      // Flush any trailing interim words so nothing is dropped on mobile Chrome
+      if (interimTranscript.value) {
+        transcript.value = transcript.value
+          ? `${transcript.value} ${interimTranscript.value}`.trim()
+          : interimTranscript.value;
+        interimTranscript.value = '';
+      }
+
+      if (continuousMode && !manualStop) {
+        // Android Chrome stops after ~6s even with continuous=true; restart seamlessly
+        restartTimer = window.setTimeout(() => {
+          if (!manualStop) {
+            spawnAndStart();
+          }
+        }, 180);
+        return;
+      }
+
+      isListening.value = false;
+      statusText.value = 'প্রস্তুত';
+    };
+
+    recognition = rec;
+    try {
+      rec.start();
+    } catch (e) {
+      isListening.value = false;
+      statusText.value = 'প্রস্তুত';
+      errorMessage.value = `মাইক শুরু করতে সমস্যা হয়েছে (${e?.name || 'error'})। আবার চাপ দিন।`;
+    }
+  };
+
+  const startListening = async (options = {}) => {
+    if (!getSpeechRecognitionCtor()) {
+      errorMessage.value = 'এই ব্রাউজারে সরাসরি ভয়েস সাপোর্ট নেই। Chrome / Edge ব্যবহার করুন, অথবা নিচের বক্সে কীবোর্ডের মাইক ব্যবহার করুন।';
+      return;
+    }
+
+    if (!checkSecureContext()) {
+      errorMessage.value = 'নিরাপদ HTTPS লিংক ছাড়া ব্রাউজার মাইক্রোফোন চালু করতে দেয় না।';
+      return;
+    }
+
+    if (restartTimer) {
+      window.clearTimeout(restartTimer);
+      restartTimer = null;
+    }
+
+    manualStop = false;
+    continuousMode = Boolean(options.continuous);
+    if (!options.append) {
+      transcript.value = '';
+    }
+    interimTranscript.value = '';
+    errorMessage.value = null;
+    statusText.value = 'মাইক চালু হচ্ছে...';
+
+    const ok = await ensureMicPermission();
+    if (!ok || manualStop) {
+      statusText.value = 'প্রস্তুত';
+      return;
+    }
+
+    spawnAndStart();
+  };
+
+  const stopListening = () => {
+    manualStop = true;
+    if (restartTimer) {
+      window.clearTimeout(restartTimer);
+      restartTimer = null;
+    }
+    if (interimTranscript.value) {
+      transcript.value = transcript.value
+        ? `${transcript.value} ${interimTranscript.value}`.trim()
+        : interimTranscript.value;
+      interimTranscript.value = '';
+    }
+    if (recognition) {
+      statusText.value = 'থামছে...';
+      try {
+        recognition.stop();
+      } catch {
+        isListening.value = false;
+        statusText.value = 'প্রস্তুত';
+      }
+      // Safety fallback in case onend never fires on some mobile browsers
+      window.setTimeout(() => {
+        if (manualStop && isListening.value) {
+          isListening.value = false;
+          statusText.value = 'প্রস্তুত';
+        }
+      }, 650);
+    } else {
+      isListening.value = false;
+      statusText.value = 'প্রস্তুত';
     }
   };
 
@@ -841,6 +992,7 @@ export function useVoiceCostParser() {
     interimTranscript,
     voiceLanguage,
     errorMessage,
+    statusText,
     isSupported,
     startListening,
     stopListening,

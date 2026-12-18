@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue';
 import { useVoiceCostParser } from '@/Composables/useVoiceCostParser';
+import { parseBulkVoiceText } from '@/Composables/parseBulkVoiceText';
 import {
     Mic,
     MicOff,
@@ -29,6 +30,7 @@ const {
     interimTranscript,
     voiceLanguage,
     errorMessage,
+    statusText,
     isSupported,
     startListening,
     stopListening,
@@ -38,16 +40,26 @@ const {
 
 const rawText = ref('');
 const parsedRows = ref([]);
-
-const bnToEnDigits = (str) => {
-    const map = { '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' };
-    return String(str || '').replace(/[০-৯]/g, (d) => map[d]);
-};
+const prefixBeforeMic = ref('');
+let parseTimer = null;
 
 watch(transcript, (val) => {
-    if (val && val.trim()) {
-        rawText.value = val.trim();
+    if (isListening.value || (val && val.trim())) {
+        const base = prefixBeforeMic.value.trim();
+        const spoken = (val || '').trim();
+        rawText.value = base && spoken ? `${base}, ${spoken}` : (spoken || base);
     }
+});
+
+watch(rawText, (val) => {
+    if (parseTimer) window.clearTimeout(parseTimer);
+    if (!val || !val.trim()) {
+        parsedRows.value = [];
+        return;
+    }
+    parseTimer = window.setTimeout(() => {
+        parseAll();
+    }, 350);
 });
 
 watch(isListening, (listening, wasListening) => {
@@ -56,12 +68,13 @@ watch(isListening, (listening, wasListening) => {
     }
 });
 
-const toggleMic = () => {
+const toggleMic = async () => {
     if (isListening.value) {
         stopListening();
     } else {
+        prefixBeforeMic.value = rawText.value.trim();
         resetTranscript();
-        startListening();
+        await startListening({ continuous: true, append: false });
     }
 };
 
@@ -212,14 +225,11 @@ const parseClause = (raw) => {
 };
 
 const parseAll = () => {
-    const normalized = bnToEnDigits(rawText.value).replace(/(\d),(\d{3})/g, '$1$2');
-    const parts = normalized
-        .split(/(?:[,\u060C।;\n]+|\s+(?:এবং|আর|তারপর|প্লাস|plus|and)\s+)/i)
-        .map(s => s.trim())
-        .filter(Boolean);
-
-    const rows = parts.map(parseClause).filter(Boolean);
-    parsedRows.value = rows;
+    parsedRows.value = parseBulkVoiceText(rawText.value, {
+        products: props.products,
+        employees: props.employees,
+        suppliers: props.suppliers,
+    });
 };
 
 const addBlankRow = () => {
@@ -269,6 +279,7 @@ const close = () => {
 const resetAll = () => {
     if (isListening.value) stopListening();
     resetTranscript();
+    prefixBeforeMic.value = '';
     rawText.value = '';
     parsedRows.value = [];
 };
@@ -324,32 +335,41 @@ watch(() => props.modelValue, (open) => {
                 <!-- Mic + Textarea -->
                 <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-start">
                     <button
-                        v-if="isSupported"
                         type="button"
                         @click="toggleMic"
                         :class="[
                             'px-4 py-3 sm:py-6 rounded-2xl border font-semibold text-xs flex sm:flex-col items-center justify-center gap-2 shrink-0 sm:w-28 transition cursor-pointer',
                             isListening
-                                ? 'bg-rose-600 text-white border-rose-500'
+                                ? 'bg-rose-600 text-white border-rose-500 ring-4 ring-rose-500/25'
                                 : 'bg-amber-500 text-slate-950 border-amber-500'
                         ]"
                     >
                         <MicOff v-if="isListening" class="w-5 h-5" />
                         <Mic v-else class="w-5 h-5" />
                         <span>{{ isListening ? 'থামান' : 'বলুন' }}</span>
+                        <span class="text-[10px] opacity-85 hidden sm:inline">{{ isListening ? 'শুনছে...' : 'একটানা বলুন' }}</span>
                     </button>
 
                     <div class="flex-1 space-y-2">
                         <textarea
                             v-model="rawText"
                             rows="3"
-                            placeholder='উদাহরণ: "চাল ১০ কেজি ১২০০ টাকা, তেল ২ লিটার ৩৬০ টাকা, মুরগি ৫ কেজি বাকি ১২৫০ টাকা, রিকশা ভাড়া ৫০ টাকা, করিম ৫০০ টাকা বেতন"'
+                            placeholder='একটানা বলুন বা লিখুন: "চাল দশ কেজি বারোশো টাকা তেল দুই লিটার তিনশো ষাট টাকা মুরগি পাঁচ কেজি বাকি রিকশা ভাড়া পঞ্চাশ টাকা করিম পাঁচশো টাকা বেতন"'
                             class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500 resize-none"
                         ></textarea>
-                        <div v-if="interimTranscript" class="text-[11px] text-amber-400 italic">শোনা যাচ্ছে: {{ interimTranscript }}</div>
-                        <div v-if="errorMessage" class="text-[11px] text-rose-400">{{ errorMessage }}</div>
+                        <div v-if="isListening || statusText === 'মাইক চালু হচ্ছে...'" class="text-[11px] text-emerald-400 font-medium flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                            <span>{{ statusText }}</span>
+                            <span v-if="interimTranscript" class="text-amber-300 italic truncate">“{{ interimTranscript }}”</span>
+                        </div>
+                        <div v-if="errorMessage" class="p-2.5 rounded-xl bg-rose-950 border border-rose-800 text-[11px] text-rose-300">
+                            {{ errorMessage }}
+                        </div>
+                        <div v-else-if="!isSupported" class="p-2.5 rounded-xl bg-amber-950 border border-amber-800 text-[11px] text-amber-300">
+                            এই ব্রাউজারে সরাসরি মাইক সাপোর্ট নেই। উপরের বক্সে আপনার <strong>ফোন কীবোর্ডের মাইক</strong> দিয়ে বলুন — সিস্টেম সাথে সাথে লিস্ট বানিয়ে দেবে।
+                        </div>
                         <div class="flex items-center justify-between gap-2">
-                            <span class="text-[11px] text-slate-400">কমা (,), দাঁড়ি (।), নতুন লাইন বা “আর” দিয়ে আলাদা করুন</span>
+                            <span class="text-[11px] text-slate-400">কমা ছাড়াই “টাকা” বলে একটানা বলুন — অটো আলাদা হবে</span>
                             <div class="flex items-center gap-1.5">
                                 <button v-if="rawText || parsedRows.length" type="button" @click="resetAll" class="px-2.5 py-1.5 rounded-lg border border-slate-800 text-xs text-slate-300 hover:bg-slate-800 inline-flex items-center gap-1 cursor-pointer">
                                     <RotateCcw class="w-3 h-3" /> মুছুন

@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2026-12-18] — Reliable Continuous Voice Engine & Zero-Comma Bangla Bulk Parser
+
+**What:**
+1. **Cross-Browser Web Speech API Engine** (`resources/js/Composables/useVoiceCostParser.js`):
+   - Fixed premature stop (`continuous: true` with automatic seamless 180ms restart on Android Chrome), transcript overwriting (now appends finalized chunks), dropped trailing words on stop (flushes `interimTranscript`), and stale `InvalidStateError` (creates a fresh `SpeechRecognition` instance per session).
+   - Added explicit HTTPS/secure-context check, `getUserMedia` mic permission pre-check, live `statusText`, and clear Bangla error messages.
+2. **Smart Bangla & English Bulk Parser** (`resources/js/Composables/parseBulkVoiceText.js`, `resources/js/Components/Voice/BulkVoiceEntryModal.vue`):
+   - Added full Bengali & English spoken word-number normalization (`দশ`, `পাঁচশো`, `বারোশো`, `আড়াইশো`, `সাড়ে তিন`, `এক হাজার পাঁচশো`, `দুই হাজার`, etc.) with Unicode-safe boundaries.
+   - Added zero-comma continuous speech auto-segmentation (splits after `টাকা` + trailing qualifiers like `বেতন`, `বাকি`, `অগ্রিম`, `বিল শোধ`, `করে`), per-unit pricing (`৫ কেজি আড়াইশো টাকা করে` → `৳1,250`), and Unicode-normalized Bangla/English fuzzy aliases (`চাউল`/`rice` → `চাল`, `মুরগী`/`chicken` → `মুরগি`, `তেল`/`oil` → `তেল`, etc.).
+   - Added live debounced re-parsing as you speak/type, glowing listening indicator, and an explicit fallback hint for browsers without Web Speech API (keyboard mic).
+
+---
+
 ## [2026-12-18] — Effortless Bulk Voice Entry, 1-Tap List-to-P&L Import & Glassmorphism Polish
 
 **What:**
