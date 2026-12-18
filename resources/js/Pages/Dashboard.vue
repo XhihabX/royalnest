@@ -1,566 +1,272 @@
 <script setup>
 import { ref, computed } from 'vue';
-import { router, Link, Head } from '@inertiajs/vue3';
-import AppLayout from '../Layouts/AppLayout.vue';
-import { 
-    TrendingUp, 
-    TrendingDown, 
-    ShoppingBag, 
-    Flame, 
-    Receipt, 
-    AlertTriangle, 
-    Wallet, 
-    Clock, 
-    ArrowRight, 
-    ArrowUpRight,
-    Store, 
-    Users, 
-    CheckCircle2, 
-    Calculator,
-    Sparkles,
+import { Head, Link, router } from '@inertiajs/vue3';
+import AppLayout from '@/Layouts/AppLayout.vue';
+import {
     Calendar,
-    ChefHat,
-    BadgePercent,
-    CreditCard,
-    CircleDot
+    PlusCircle,
+    FileText,
+    ArrowRight,
+    CalendarCheck,
+    Boxes,
+    Store,
+    AlertCircle,
+    CheckCircle2,
 } from 'lucide-vue-next';
-import { useI18n } from '../Composables/useI18n';
-import VoiceInputButton from '@/Components/Voice/VoiceInputButton.vue';
 
 const props = defineProps({
     selectedDate: String,
-    summary: Object,
-    lowStockProducts: Array,
-    accounts: Array,
-    recentMovements: Array,
-    supplierStats: Object,
-    staffStats: Object,
+    overview: {
+        type: Object,
+        default: () => ({
+            yesterday_cash: 0,
+            current_cash: 0,
+            cash_outflows_total: 0,
+            cash_outflow_items: [],
+            sales_total: 0,
+            pnl_cost_total: 0,
+            net_profit: 0,
+            stock_consumption_today: 0,
+            staff_salary_today: 0,
+            operating_expenses_today: 0,
+            due_purchases_today: 0,
+            old_due_paid_today: 0,
+            has_saved_closing: false,
+        }),
+    },
+    lowStockProducts: { type: Array, default: () => [] },
+    supplierStats: { type: Object, default: () => ({ total_payable: 0 }) },
+    staffStats: { type: Object, default: () => ({ attendance: { unmarked: 0, present: 0, total_active: 0 } }) },
 });
 
-const { t, currentLocale } = useI18n();
+const date = ref(props.selectedDate || new Date().toISOString().split('T')[0]);
+const todayStr = new Date().toISOString().split('T')[0];
 
-const currentDate = ref(props.selectedDate);
+const isProfit = computed(() => Number(props.overview.net_profit || 0) >= 0);
+const visibleCashItems = computed(() => (props.overview.cash_outflow_items || []).slice(0, 6));
+const extraCashCount = computed(() => Math.max(0, (props.overview.cash_outflow_items || []).length - 6));
 
-const onDateChange = () => {
-    router.get('/', { date: currentDate.value }, { preserveState: true });
+const fmt = (val) => {
+    const n = Math.round(Number(val || 0));
+    return (n < 0 ? '-৳' : '৳') + Math.abs(n).toLocaleString('bn-BD');
 };
 
-const setToday = () => {
-    const today = new Date().toISOString().split('T')[0];
-    currentDate.value = today;
-    router.get('/', { date: today }, { preserveState: true });
-};
-
-// Greeting based on hour
-const greeting = computed(() => {
-    const hour = new Date().getHours();
-    if (currentLocale.value === 'bn') {
-        if (hour < 12) return 'শুভ সকাল';
-        if (hour < 16) return 'শুভ দুপুর';
-        if (hour < 19) return 'শুভ বিকাল';
-        return 'শুভ সন্ধ্যা';
-    } else {
-        if (hour < 12) return 'Good Morning';
-        if (hour < 17) return 'Good Afternoon';
-        return 'Good Evening';
-    }
-});
-
-const isTodaySelected = computed(() => {
-    const today = new Date().toISOString().split('T')[0];
-    return currentDate.value === today;
-});
-
-const handleVoiceApply = (parsed) => {
-    router.get('/daily-costs');
+const changeDate = (newDate) => {
+    date.value = newDate;
+    router.get('/', { date: newDate }, { preserveState: false });
 };
 </script>
 
 <template>
-    <AppLayout title="Dashboard">
-        <Head :title="t('dashboard', 'Dashboard') + ' — Royal Nest Café & Restaurant'" />
+    <AppLayout title="হোম">
+        <Head title="হোম — Royal Nest" />
 
-        <!-- 1. HOSPITALITY HERO GREETING & DATE BAR -->
-        <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900/90 to-amber-950/30 border border-amber-500/20 p-5 sm:p-7 mb-6 shadow-xl">
-            <!-- Decorative Glow Background Elements -->
-            <div class="absolute -right-12 -top-12 w-48 h-48 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
-            <div class="absolute -left-12 -bottom-12 w-48 h-48 bg-emerald-500/5 rounded-full blur-3xl pointer-events-none"></div>
-
-            <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
+        <div class="space-y-6">
+            <!-- Header Row -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-bold mb-2">
-                        <Sparkles class="w-3.5 h-3.5 text-amber-400" />
-                        <span>{{ greeting }}, Royal Nest Team</span>
-                    </div>
-                    <h1 class="text-xl sm:text-2xl md:text-3xl font-black text-white tracking-tight flex items-center gap-2">
-                        <span>রয়্যাল নেস্ট — আজকের হিসাব</span>
-                    </h1>
-                    <p class="text-xs sm:text-sm text-slate-300/80 mt-1 max-w-xl">
-                        দোকানের রোজকার বাজার, বিক্রি, স্টাফ হাজিরা এবং আসল লাভের সহজ হিসাব।
-                    </p>
+                    <h1 class="text-xl sm:text-2xl font-bold text-white tracking-tight">আজকের হিসাব</h1>
+                    <p class="text-xs sm:text-sm text-slate-400 mt-0.5">রয়্যাল নেস্ট ক্যাফে অ্যান্ড রেস্টুরেন্ট</p>
                 </div>
 
-                <!-- Date Navigation Bar -->
-                <div class="flex flex-wrap items-center gap-2 self-start md:self-auto bg-slate-950/80 p-2 rounded-2xl border border-slate-800 shadow-inner">
+                <div class="flex items-center gap-2 self-start sm:self-auto">
                     <button
+                        v-if="date !== todayStr"
                         type="button"
-                        v-if="!isTodaySelected"
-                        @click="setToday"
-                        class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-bold transition active:scale-95"
+                        @click="changeDate(todayStr)"
+                        class="px-3 py-2 rounded-xl border border-slate-800 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-200 transition cursor-pointer"
                     >
-                        আজকের হিসাব
+                        আজ
                     </button>
-
-                    <div class="flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700/80">
-                        <Calendar class="w-4 h-4 text-amber-400 shrink-0" />
-                        <input 
-                            type="date" 
-                            v-model="currentDate" 
-                            @change="onDateChange"
-                            class="bg-transparent text-xs sm:text-sm text-amber-300 font-mono font-bold focus:outline-none cursor-pointer"
+                    <label class="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-800 bg-slate-900 text-xs cursor-pointer">
+                        <Calendar class="w-4 h-4 text-slate-400" />
+                        <input
+                            type="date"
+                            :value="date"
+                            @change="changeDate($event.target.value)"
+                            class="bg-transparent text-white font-medium focus:outline-none cursor-pointer"
                         />
-                    </div>
+                    </label>
                 </div>
             </div>
 
-            <!-- ONE-TOUCH FAST ACTIONS BAR -->
-            <div class="relative z-10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 mt-6 pt-5 border-t border-slate-800/80">
-                <!-- Action 1: Voice Costs & Purchases -->
-                <Link
-                    href="/daily-costs"
-                    class="flex items-center gap-2.5 p-3 rounded-2xl bg-gradient-to-r from-amber-500/15 to-amber-600/5 hover:from-amber-500/25 hover:to-amber-600/15 border border-amber-500/30 text-amber-300 font-bold text-xs transition active:scale-95 group shadow-sm"
-                >
-                    <div class="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition">
-                        <Sparkles class="w-4 h-4" />
-                    </div>
-                    <div class="truncate">
-                        <span class="block text-white leading-tight">দৈনিক খরচ</span>
-                        <span class="text-[10px] text-amber-400 font-normal">ভয়েস টাইপিং</span>
-                    </div>
-                </Link>
-
-                <!-- Action 2: Daily Sales Entry -->
-                <Link
-                    href="/sales"
-                    class="flex items-center gap-2.5 p-3 rounded-2xl bg-gradient-to-r from-emerald-500/15 to-emerald-600/5 hover:from-emerald-500/25 hover:to-emerald-600/15 border border-emerald-500/30 text-emerald-300 font-bold text-xs transition active:scale-95 group shadow-sm"
-                >
-                    <div class="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition">
-                        <ShoppingBag class="w-4 h-4" />
-                    </div>
-                    <div class="truncate">
-                        <span class="block text-white leading-tight">বিক্রি এন্ট্রি</span>
-                        <span class="text-[10px] text-emerald-400 font-normal">ক্যাশ ও বিকাশ</span>
-                    </div>
-                </Link>
-
-                <!-- Action 3: P&L Calculator -->
-                <Link
-                    href="/calculator"
-                    class="flex items-center gap-2.5 p-3 rounded-2xl bg-gradient-to-r from-cyan-500/15 to-teal-600/5 hover:from-cyan-500/25 hover:to-teal-600/15 border border-cyan-500/30 text-cyan-300 font-bold text-xs transition active:scale-95 group shadow-sm"
-                >
-                    <div class="w-8 h-8 rounded-xl bg-cyan-500/20 text-cyan-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition">
-                        <Calculator class="w-4 h-4" />
-                    </div>
-                    <div class="truncate">
-                        <span class="block text-white leading-tight">ক্যালকুলেটর</span>
-                        <span class="text-[10px] text-cyan-400 font-normal">লাইভ প্রফিট</span>
-                    </div>
-                </Link>
-
-                <!-- Action 4: Bulk Staff Roll Call -->
-                <Link
-                    href="/employees/attendance/bulk"
-                    class="flex items-center gap-2.5 p-3 rounded-2xl bg-gradient-to-r from-indigo-500/15 to-purple-600/5 hover:from-indigo-500/25 hover:to-purple-600/15 border border-indigo-500/30 text-indigo-300 font-bold text-xs transition active:scale-95 group shadow-sm"
-                >
-                    <div class="w-8 h-8 rounded-xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition">
-                        <Users class="w-4 h-4" />
-                    </div>
-                    <div class="truncate">
-                        <span class="block text-white leading-tight">টিম হাজিরা</span>
-                        <span class="text-[10px] text-indigo-400 font-normal">শিফট রোল-কল</span>
-                    </div>
-                </Link>
-
-                <!-- Action 5: Cash Reconciliation -->
-                <Link
-                    href="/cash-reconciliation"
-                    class="col-span-2 sm:col-span-1 flex items-center gap-2.5 p-3 rounded-2xl bg-gradient-to-r from-rose-500/15 to-pink-600/5 hover:from-rose-500/25 hover:to-pink-600/15 border border-rose-500/30 text-rose-300 font-bold text-xs transition active:scale-95 group shadow-sm"
-                >
-                    <div class="w-8 h-8 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition">
-                        <Wallet class="w-4 h-4" />
-                    </div>
-                    <div class="truncate">
-                        <span class="block text-white leading-tight">ক্যাশ ড্রয়ার</span>
-                        <span class="text-[10px] text-rose-400 font-normal">হাতে গুনে মিলান</span>
-                    </div>
-                </Link>
-            </div>
-        </div>
-
-        <!-- 2. PRIMARY 4 KPI SUMMARY CARDS (ELEVATED VISUAL HIERARCHY) -->
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-            <!-- Total Sales Card -->
-            <div class="bg-slate-900/90 border border-slate-800/80 hover:border-emerald-500/40 rounded-3xl p-5 relative overflow-hidden transition shadow-lg group">
-                <div class="flex items-center justify-between mb-3">
-                    <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">{{ t('today_sales', 'মোট বিক্রি (Gross Sales)') }}</span>
-                    <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 group-hover:scale-110 transition">
-                        <ShoppingBag class="w-4 h-4" />
-                    </div>
-                </div>
-                <div class="text-2xl sm:text-3xl font-black text-white font-mono tracking-tight">
-                    ৳ {{ Number(summary?.sales?.total_sales || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }) }}
-                </div>
-                <div class="mt-3 text-xs text-slate-400 flex items-center justify-between pt-2.5 border-t border-slate-800/80">
-                    <span class="font-medium">ক্যাশ: <strong class="text-slate-200">৳{{ summary?.sales?.cash_sales || '0.00' }}</strong></span>
-                    <span class="font-medium">ডিজিটাল: <strong class="text-emerald-400">৳{{ Number((summary?.sales?.bkash_sales || 0) + (summary?.sales?.nagad_sales || 0) + (summary?.sales?.card_bank_sales || 0)).toFixed(2) }}</strong></span>
-                </div>
-            </div>
-
-            <!-- Material Usage Cost Card -->
-            <div class="bg-slate-900/90 border border-slate-800/80 hover:border-amber-500/40 rounded-3xl p-5 relative overflow-hidden transition shadow-lg group">
-                <div class="flex items-center justify-between mb-3">
-                    <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">{{ t('today_cogs', 'কাঁচামাল খরচ (COGS)') }}</span>
-                    <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 group-hover:scale-110 transition">
-                        <Flame class="w-4 h-4" />
-                    </div>
-                </div>
-                <div class="text-2xl sm:text-3xl font-black text-amber-300 font-mono tracking-tight">
-                    ৳ {{ Number(summary?.cost_of_materials?.total || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }) }}
-                </div>
-                <div class="mt-3 text-xs text-slate-400 flex items-center justify-between pt-2.5 border-t border-slate-800/80">
-                    <span class="font-medium">উপাদান: <strong class="text-slate-200">৳{{ summary?.cost_of_materials?.ingredient_consumption || '0.00' }}</strong></span>
-                    <span class="font-medium">প্যাকেজিং: <strong class="text-amber-300">৳{{ summary?.cost_of_materials?.consumables_allocated || '0.00' }}</strong></span>
-                </div>
-            </div>
-
-            <!-- Total Operating Costs Card -->
-            <div class="bg-slate-900/90 border border-slate-800/80 hover:border-indigo-500/40 rounded-3xl p-5 relative overflow-hidden transition shadow-lg group">
-                <div class="flex items-center justify-between mb-3">
-                    <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">{{ t('operating_costs', 'দোকান খরচ ও বেতন') }}</span>
-                    <div class="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400 group-hover:scale-110 transition">
-                        <Receipt class="w-4 h-4" />
-                    </div>
-                </div>
-                <div class="text-2xl sm:text-3xl font-black text-slate-200 font-mono tracking-tight">
-                    ৳ {{ Number(summary?.operating_costs?.total || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }) }}
-                </div>
-                <div class="mt-3 text-xs text-slate-400 flex items-center justify-between pt-2.5 border-t border-slate-800/80">
-                    <span class="font-medium">বিল/খরচ: <strong class="text-slate-200">৳{{ summary?.operating_costs?.operating_expenses || '0.00' }}</strong></span>
-                    <span class="font-medium">আজকের বেতন: <strong class="text-indigo-300">৳{{ summary?.operating_costs?.salary_cost || '0.00' }}</strong></span>
-                </div>
-            </div>
-
-            <!-- Net Profit Card (Hero Card with glowing ring) -->
-            <div 
-                :class="[
-                    'border rounded-3xl p-5 relative overflow-hidden transition shadow-xl group',
-                    (summary?.net_profit ?? 0) >= 0 
-                        ? 'bg-gradient-to-br from-slate-900 via-emerald-950/20 to-emerald-950/40 border-emerald-500/40' 
-                        : 'bg-gradient-to-br from-slate-900 via-rose-950/20 to-rose-950/40 border-rose-500/40'
-                ]"
+            <!-- Gentle Attendance Reminder (only when staff unmarked) -->
+            <Link
+                v-if="(staffStats.attendance?.unmarked || 0) > 0"
+                :href="`/employees/attendance/bulk?date=${date}`"
+                class="flex items-center justify-between px-4 py-3 rounded-xl bg-amber-950 border border-amber-800 text-amber-300 text-xs sm:text-sm hover:opacity-95 transition"
             >
-                <div class="flex items-center justify-between mb-3">
-                    <span class="text-xs font-extrabold uppercase tracking-wider flex items-center gap-1.5" :class="(summary?.net_profit ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'">
-                        <span>{{ t('today_net_profit', 'আজকের আসল লাভ') }}</span>
-                    </span>
-                    <div 
-                        class="w-9 h-9 rounded-xl flex items-center justify-center group-hover:scale-110 transition"
-                        :class="(summary?.net_profit ?? 0) >= 0 ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40' : 'bg-rose-500/20 text-rose-400 border border-rose-500/40'"
+                <span class="flex items-center gap-2">
+                    <AlertCircle class="w-4 h-4 shrink-0" />
+                    <span>আজ <strong>{{ staffStats.attendance.unmarked }}</strong> জন স্টাফের হাজিরা দেওয়া বাকি আছে</span>
+                </span>
+                <span class="font-semibold flex items-center gap-1 shrink-0">
+                    হাজিরা দিন <ArrowRight class="w-3.5 h-3.5" />
+                </span>
+            </Link>
+
+            <!-- 4 Calm Primary KPI Cards -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5">
+                    <div class="text-xs font-medium text-slate-400">গতকালকের ক্যাশ</div>
+                    <div class="text-xl sm:text-2xl font-bold text-white tabular-nums mt-1.5">{{ fmt(overview.yesterday_cash) }}</div>
+                </div>
+
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5">
+                    <div class="text-xs font-medium text-slate-400">সেল</div>
+                    <div class="text-xl sm:text-2xl font-bold text-emerald-400 tabular-nums mt-1.5">{{ fmt(overview.sales_total) }}</div>
+                </div>
+
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5">
+                    <div class="text-xs font-medium text-slate-400 flex items-center justify-between">
+                        <span>{{ isProfit ? 'লাভ' : 'লস' }}</span>
+                        <CheckCircle2 v-if="overview.has_saved_closing" class="w-3.5 h-3.5 text-emerald-400" title="ক্লোজিং শিট সেভ করা" />
+                    </div>
+                    <div
+                        class="text-xl sm:text-2xl font-bold tabular-nums mt-1.5"
+                        :class="isProfit ? 'text-emerald-400' : 'text-rose-400'"
                     >
-                        <component :is="(summary?.net_profit ?? 0) >= 0 ? TrendingUp : TrendingDown" class="w-4 h-4" />
+                        {{ fmt(Math.abs(overview.net_profit || 0)) }}
                     </div>
                 </div>
-                <div 
-                    class="text-2xl sm:text-3xl font-black font-mono tracking-tight"
-                    :class="(summary?.net_profit ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'"
+
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5">
+                    <div class="text-xs font-medium text-slate-400">নগদ (বর্তমান)</div>
+                    <div class="text-xl sm:text-2xl font-bold text-white tabular-nums mt-1.5">{{ fmt(overview.current_cash) }}</div>
+                </div>
+            </div>
+
+            <!-- 2 Clear Primary Actions -->
+            <div class="grid grid-cols-2 gap-3 sm:max-w-md">
+                <Link
+                    :href="`/daily-costs?date=${date}`"
+                    class="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold text-sm transition"
                 >
-                    ৳ {{ Number(summary?.net_profit || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }) }}
-                </div>
-                <div class="mt-3 text-xs text-slate-300 flex items-center justify-between pt-2.5 border-t border-slate-800/80">
-                    <span class="font-bold flex items-center gap-1">
-                        <BadgePercent class="w-3.5 h-3.5 text-amber-400" />
-                        <span>মার্জিন: {{ summary?.profit_margin || 0 }}%</span>
-                    </span>
-                    <span class="text-slate-400">গ্রস প্রফিট: ৳{{ summary?.gross_profit || '0.00' }}</span>
-                </div>
-            </div>
-        </div>
-
-        <!-- 3. CROSS-MODULE ROW: SUPPLIERS & STAFF -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-            <!-- Suppliers & Dues Card -->
-            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 flex flex-col justify-between shadow-md">
-                <div>
-                    <div class="flex items-center justify-between mb-4">
-                        <h2 class="text-sm font-bold text-white flex items-center space-x-2">
-                            <Store class="w-4 h-4 text-amber-400" />
-                            <span>{{ t('suppliers', 'সাপ্লায়ার ও মহাজন হিসাব (Vendor Dues)') }}</span>
-                        </h2>
-                        <div class="flex items-center gap-2 text-xs">
-                            <Link href="/suppliers/directory" class="text-slate-400 hover:text-white transition">ডিরেক্টরি</Link>
-                            <span class="text-slate-700">•</span>
-                            <Link href="/suppliers/active" class="text-amber-400 hover:text-amber-300 font-bold transition">বকেয়া তালিকা</Link>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-3 mb-4">
-                        <div class="p-3.5 rounded-2xl bg-slate-950/60 border border-slate-800">
-                            <span class="text-[11px] text-slate-400 block mb-1">অ্যাক্টিভ ভেন্ডর</span>
-                            <span class="text-xl font-black font-mono text-slate-200">{{ supplierStats.active_count }} জন</span>
-                        </div>
-                        <div class="p-3.5 rounded-2xl bg-rose-950/20 border border-rose-900/40">
-                            <span class="text-[11px] text-rose-300 block mb-1">মোট বকেয়া দেনা</span>
-                            <span class="text-xl font-black font-mono text-rose-400">৳ {{ supplierStats.total_payable.toLocaleString() }}</span>
-                        </div>
-                    </div>
-
-                    <!-- Recent Supplier Bills -->
-                    <div>
-                        <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-2">সাম্প্রতিক সাপ্লায়ার বিল ও মালপত্র</span>
-                        <div class="space-y-2">
-                            <div
-                                v-for="pur in supplierStats.recent_purchases"
-                                :key="pur.id"
-                                class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 text-xs"
-                            >
-                                <div>
-                                    <span class="font-bold text-white">{{ pur.supplier ? pur.supplier.name : 'Vendor' }}</span>
-                                    <span class="text-slate-500 text-[10px] ml-2">#{{ pur.invoice_no }}</span>
-                                </div>
-                                <span class="font-mono text-amber-400 font-bold">৳ {{ Number(pur.total_amount).toLocaleString() }}</span>
-                            </div>
-                            <div v-if="!supplierStats.recent_purchases || supplierStats.recent_purchases.length === 0" class="text-slate-500 text-xs py-3 italic text-center">
-                                আজকের কোনো নতুন সাপ্লায়ার বিল নেই।
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs mt-4">
-                    <span class="text-slate-400">ভেন্ডর বিল পরিশোধ বা অগ্রিম এন্ট্রি</span>
-                    <Link href="/suppliers/active" class="text-amber-400 hover:text-amber-300 flex items-center gap-1 font-bold">
-                        <span>সাপ্লায়ার প্যানেল</span>
-                        <ArrowRight class="w-3.5 h-3.5" />
-                    </Link>
-                </div>
+                    <PlusCircle class="w-4 h-4" />
+                    <span>নতুন এন্ট্রি</span>
+                </Link>
+                <Link
+                    :href="`/reports/daily-summary?date=${date}`"
+                    class="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-slate-900 border border-slate-800 hover:bg-slate-800 text-white font-semibold text-sm transition"
+                >
+                    <FileText class="w-4 h-4 text-slate-400" />
+                    <span>দৈনিক রিপোর্ট</span>
+                </Link>
             </div>
 
-            <!-- Staff Operations & Attendance Card -->
-            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 flex flex-col justify-between shadow-md">
-                <div>
-                    <div class="flex items-center justify-between mb-4">
-                        <h2 class="text-sm font-bold text-white flex items-center space-x-2">
-                            <Users class="w-4 h-4 text-emerald-400" />
-                            <span>{{ t('employees', 'টিম পরিচালনা ও আজকের হাজিরা') }}</span>
-                        </h2>
-                        <div class="flex items-center gap-2 text-xs">
-                            <Link href="/employees/attendance/bulk" class="text-emerald-400 hover:text-emerald-300 font-bold transition">রোল-কল</Link>
-                            <span class="text-slate-700">•</span>
-                            <Link href="/employees" class="text-slate-400 hover:text-white transition">কর্মী তালিকা</Link>
-                        </div>
-                    </div>
-
-                    <!-- Pending Attendance Warning Box -->
-                    <div 
-                        v-if="staffStats.attendance.unmarked > 0" 
-                        class="mb-3 p-3.5 rounded-2xl bg-gradient-to-r from-amber-500/20 via-slate-950 to-amber-500/10 border border-amber-500/40 text-xs text-amber-200 space-y-2 shadow-inner"
-                    >
-                        <div class="flex items-center justify-between">
-                            <div class="flex items-center space-x-2">
-                                <Clock class="w-4 h-4 text-amber-400 shrink-0 animate-spin" />
-                                <span><strong class="text-white">{{ staffStats.attendance.unmarked }} জন কর্মীর হাজিরা এখনো দেওয়া হয়নি!</strong></span>
-                            </div>
-                            <Link 
-                                href="/employees/attendance/bulk" 
-                                class="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold rounded-xl text-xs transition shadow shrink-0 active:scale-95"
-                            >
-                                হাজিরা দিন →
-                            </Link>
-                        </div>
-                    </div>
-
-                    <!-- Attendance Pill Badges -->
-                    <div class="grid grid-cols-4 gap-2 mb-4">
-                        <div class="p-2.5 rounded-2xl bg-slate-950/60 border border-slate-800 text-center">
-                            <span class="text-[10px] font-bold text-slate-400 block">উপস্থিত</span>
-                            <span class="text-lg font-black font-mono text-emerald-400">{{ staffStats.attendance.present }}</span>
-                        </div>
-                        <div class="p-2.5 rounded-2xl bg-slate-950/60 border border-slate-800 text-center">
-                            <span class="text-[10px] font-bold text-slate-400 block">হাফ ডে</span>
-                            <span class="text-lg font-black font-mono text-amber-400">{{ staffStats.attendance.half_day }}</span>
-                        </div>
-                        <div class="p-2.5 rounded-2xl bg-slate-950/60 border border-slate-800 text-center">
-                            <span class="text-[10px] font-bold text-slate-400 block">ছুটি</span>
-                            <span class="text-lg font-black font-mono text-blue-400">{{ staffStats.attendance.leave }}</span>
-                        </div>
-                        <div class="p-2.5 rounded-2xl bg-slate-950/60 border border-slate-800 text-center">
-                            <span class="text-[10px] font-bold text-slate-400 block">অনুপস্থিত</span>
-                            <span class="text-lg font-black font-mono text-rose-400">{{ staffStats.attendance.absent }}</span>
-                        </div>
-                    </div>
-
-                    <!-- Staff Advance Outstanding & Recent Payouts -->
-                    <div>
-                        <div class="flex items-center justify-between mb-2">
-                            <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">সাম্প্রতিক বেতন ও অগ্রিম</span>
-                            <span class="text-xs text-amber-400 font-mono font-bold">বকেয়া অগ্রিম: ৳{{ staffStats.outstanding_advances.toLocaleString() }}</span>
-                        </div>
-                        <div class="space-y-2">
-                            <div
-                                v-for="sp in staffStats.recent_payments"
-                                :key="sp.id"
-                                class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 text-xs"
-                            >
-                                <div>
-                                    <span class="font-bold text-white">{{ sp.employee ? sp.employee.name : 'Staff' }}</span>
-                                    <span class="text-slate-500 text-[10px] ml-2">{{ sp.month_year }}</span>
-                                </div>
-                                <span class="font-mono text-emerald-400 font-bold">৳ {{ Number(sp.amount).toLocaleString() }}</span>
-                            </div>
-                            <div v-if="!staffStats.recent_payments || staffStats.recent_payments.length === 0" class="text-slate-500 text-xs py-3 italic text-center">
-                                সম্প্রতি কোনো বেতন প্রদান করা হয়নি।
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs mt-4">
-                    <span class="text-slate-400">মোট নিয়মিত কর্মী: {{ staffStats.active_count }} জন</span>
-                    <Link href="/employees" class="text-emerald-400 hover:text-emerald-300 flex items-center gap-1 font-bold">
-                        <span>কর্মী ডিরেক্টরি</span>
-                        <ArrowRight class="w-3.5 h-3.5" />
-                    </Link>
-                </div>
-            </div>
-        </div>
-
-        <!-- 4. BOTTOM SECTION: CASH ACCOUNTS & INVENTORY ALERTS -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-            <!-- Financial Accounts & Liquidity Balances -->
-            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 shadow-md">
-                <div class="flex items-center justify-between mb-4">
-                    <h2 class="text-sm font-bold text-white flex items-center space-x-2">
-                        <Wallet class="w-4 h-4 text-amber-400" />
-                        <span>ক্যাশ ড্রয়ার ও ব্যাংক অ্যাকাউন্ট</span>
-                    </h2>
-                    <Link href="/accounts" class="text-xs text-amber-400 hover:text-amber-300 font-bold">ট্রান্সফার</Link>
-                </div>
-
-                <div class="space-y-2.5">
-                    <div 
-                        v-for="acc in accounts" 
-                        :key="acc.id"
-                        class="flex items-center justify-between p-3 rounded-2xl bg-slate-950/60 border border-slate-800/80 hover:border-slate-700 transition"
-                    >
+            <!-- THE TWO UNMISTAKABLE LISTS -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+                <!-- LIST 1: Sales Calculation List (Cash Outflows Today) -->
+                <section class="bg-slate-900 border border-slate-800 rounded-2xl flex flex-col">
+                    <div class="p-5 pb-4 border-b border-slate-800 flex items-start justify-between gap-3">
                         <div>
-                            <span class="text-xs font-bold text-white block">{{ acc.name }}</span>
-                            <span class="text-[10px] text-slate-400 uppercase font-mono">{{ acc.type }}</span>
+                            <h2 class="text-sm sm:text-base font-bold text-white">১. সেল বের করার লিস্ট</h2>
+                            <p class="text-xs text-slate-400 mt-0.5">আজ ক্যাশ বাক্স থেকে যে টাকা বাস্তবে বের হয়েছে</p>
                         </div>
-                        <span class="text-sm font-black font-mono text-emerald-400">
-                            ৳ {{ Number(acc.current_balance).toLocaleString('en-US', { minimumFractionDigits: 2 }) }}
-                        </span>
+                        <div class="text-right shrink-0">
+                            <div class="text-base sm:text-lg font-bold text-white tabular-nums">{{ fmt(overview.cash_outflows_total) }}</div>
+                            <div class="text-[11px] text-slate-400">{{ overview.cash_outflow_items?.length || 0 }}টি আইটেম</div>
+                        </div>
                     </div>
-                </div>
+
+                    <div class="p-5 py-3 flex-1">
+                        <div v-if="visibleCashItems.length" class="divide-y divide-slate-800/70">
+                            <div v-for="item in visibleCashItems" :key="item.id" class="py-2.5 flex items-center justify-between gap-3 text-xs sm:text-sm">
+                                <span class="text-slate-200 truncate">{{ item.label }}</span>
+                                <span class="font-medium text-white tabular-nums shrink-0">{{ fmt(item.amount) }}</span>
+                            </div>
+                        </div>
+                        <p v-else class="py-8 text-center text-xs text-slate-400">আজ এখনো ক্যাশ থেকে কোনো টাকা বের হয়নি।</p>
+                        <div v-if="extraCashCount > 0" class="pt-2 text-xs text-slate-400 text-center">
+                            + আরও {{ extraCashCount }}টি এন্ট্রি
+                        </div>
+                    </div>
+
+                    <div class="px-5 py-3.5 border-t border-slate-800 bg-slate-950/40 rounded-b-2xl flex items-center justify-between gap-2 text-xs">
+                        <span class="text-slate-400 truncate">সেল = (নগদ + এই লিস্ট) − গতকালকের ক্যাশ</span>
+                        <Link :href="`/calculator?date=${date}`" class="font-semibold text-amber-400 hover:underline shrink-0 flex items-center gap-1">
+                            হিসাব <ArrowRight class="w-3.5 h-3.5" />
+                        </Link>
+                    </div>
+                </section>
+
+                <!-- LIST 2: Profit & Loss Cost List -->
+                <section class="bg-slate-900 border border-slate-800 rounded-2xl flex flex-col">
+                    <div class="p-5 pb-4 border-b border-slate-800 flex items-start justify-between gap-3">
+                        <div>
+                            <h2 class="text-sm sm:text-base font-bold text-white">২. লাভ-লসের খরচের লিস্ট</h2>
+                            <p class="text-xs text-slate-400 mt-0.5">আজকের প্রকৃত খরচ (পুরানো বিল শোধ বাদ)</p>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <div class="text-base sm:text-lg font-bold text-white tabular-nums">{{ fmt(overview.pnl_cost_total) }}</div>
+                            <div class="text-[11px] text-slate-400">{{ overview.has_saved_closing ? 'বাছাইকৃত' : 'অটো হিসাব' }}</div>
+                        </div>
+                    </div>
+
+                    <div class="p-5 py-3 flex-1 divide-y divide-slate-800/70 text-xs sm:text-sm">
+                        <div class="py-3 flex items-center justify-between">
+                            <span class="text-slate-200">স্টক থেকে ব্যবহার (FIFO)</span>
+                            <span class="font-medium text-white tabular-nums">{{ fmt(overview.stock_consumption_today) }}</span>
+                        </div>
+                        <div class="py-3 flex items-center justify-between">
+                            <span class="text-slate-200">আজকের স্টাফ হাজিরা বিল</span>
+                            <span class="font-medium text-white tabular-nums">{{ fmt(overview.staff_salary_today) }}</span>
+                        </div>
+                        <div class="py-3 flex items-center justify-between">
+                            <span class="text-slate-200">সাধারণ খরচ (বিল, গ্যাস, নাস্তা)</span>
+                            <span class="font-medium text-white tabular-nums">{{ fmt(overview.operating_expenses_today) }}</span>
+                        </div>
+                        <div class="py-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
+                            <span>বাকিতে কেনা: <strong class="text-slate-200 tabular-nums">{{ fmt(overview.due_purchases_today) }}</strong></span>
+                            <span>পুরানো বিল শোধ: <strong class="text-slate-200 tabular-nums">{{ fmt(overview.old_due_paid_today) }}</strong></span>
+                        </div>
+                    </div>
+
+                    <div class="px-5 py-3.5 border-t border-slate-800 bg-slate-950/40 rounded-b-2xl flex items-center justify-between gap-2 text-xs">
+                        <span class="text-slate-400 truncate">লাভ/লস = সেল − এই লিস্ট</span>
+                        <Link :href="`/calculator?date=${date}`" class="font-semibold text-amber-400 hover:underline shrink-0 flex items-center gap-1">
+                            বাছাই ও প্রিসেট <ArrowRight class="w-3.5 h-3.5" />
+                        </Link>
+                    </div>
+                </section>
             </div>
 
-            <!-- Low Stock Warnings -->
-            <div class="lg:col-span-2 bg-slate-900/90 border border-slate-800 rounded-3xl p-5 shadow-md">
-                <div class="flex items-center justify-between mb-4">
-                    <h2 class="text-sm font-bold text-white flex items-center space-x-2">
-                        <AlertTriangle class="w-4 h-4 text-amber-400" />
-                        <span>ইনভেন্টরি অ্যালার্ট ও রিরিডার লেভেল</span>
-                    </h2>
-                    <Link href="/purchases" class="text-xs text-amber-400 hover:text-amber-300 font-bold">নতুন ক্রয় এন্ট্রি</Link>
-                </div>
+            <!-- Quiet 3-Tile Operations Footer -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <Link :href="`/employees/attendance/bulk?date=${date}`" class="bg-slate-900 border border-slate-800 hover:bg-slate-800/40 rounded-xl p-4 flex items-center justify-between transition">
+                    <div class="flex items-center gap-3">
+                        <CalendarCheck class="w-5 h-5 text-slate-400" />
+                        <div>
+                            <div class="text-xs sm:text-sm font-semibold text-white">আজকের হাজিরা</div>
+                            <div class="text-[11px] text-slate-400">উপস্থিত {{ staffStats.attendance?.present || 0 }} / {{ staffStats.attendance?.total_active || 0 }}</div>
+                        </div>
+                    </div>
+                    <ArrowRight class="w-4 h-4 text-slate-400" />
+                </Link>
 
-                <div v-if="lowStockProducts.length === 0" class="py-10 text-center text-slate-400 text-xs flex flex-col items-center justify-center space-y-2">
-                    <CheckCircle2 class="w-8 h-8 text-emerald-400" />
-                    <span>সকল কাঁচামাল ও প্যাকেজিং ন্যূনতম রিরিডার সীমার উপরে আছে।</span>
-                </div>
+                <Link href="/products" class="bg-slate-900 border border-slate-800 hover:bg-slate-800/40 rounded-xl p-4 flex items-center justify-between transition">
+                    <div class="flex items-center gap-3">
+                        <Boxes class="w-5 h-5 text-slate-400" />
+                        <div>
+                            <div class="text-xs sm:text-sm font-semibold text-white">স্টক ও মালপত্র</div>
+                            <div class="text-[11px]" :class="lowStockProducts.length ? 'text-rose-400' : 'text-slate-400'">
+                                {{ lowStockProducts.length ? lowStockProducts.length + 'টি পণ্য কমে গেছে' : 'সব স্টক ঠিক আছে' }}
+                            </div>
+                        </div>
+                    </div>
+                    <ArrowRight class="w-4 h-4 text-slate-400" />
+                </Link>
 
-                <div v-else class="overflow-x-auto">
-                    <table class="w-full text-left text-xs">
-                        <thead class="border-b border-slate-800 text-slate-400 font-bold uppercase text-[10px]">
-                            <tr>
-                                <th class="pb-2.5">উপাদান</th>
-                                <th class="pb-2.5">বর্তমান স্টক</th>
-                                <th class="pb-2.5">রিরিডার লেভেল</th>
-                                <th class="pb-2.5 text-right">স্ট্যাটাস</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-800/60">
-                            <tr v-for="item in lowStockProducts" :key="item.id" class="text-slate-300">
-                                <td class="py-3 font-bold text-white">{{ item.name }}</td>
-                                <td class="py-3 font-mono text-rose-400 font-bold">
-                                    {{ Number(item.current_stock).toFixed(2) }} {{ item.base_unit }}
-                                </td>
-                                <td class="py-3 font-mono text-slate-400">
-                                    {{ Number(item.min_reorder_level).toFixed(2) }} {{ item.base_unit }}
-                                </td>
-                                <td class="py-3 text-right">
-                                    <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-950/60 text-rose-400 border border-rose-800/40">
-                                        Low Stock
-                                    </span>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-
-        <!-- 5. RECENT STOCK MOVEMENTS LEDGER -->
-        <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 shadow-md">
-            <div class="flex items-center justify-between mb-4">
-                <h2 class="text-sm font-bold text-white flex items-center space-x-2">
-                    <Clock class="w-4 h-4 text-slate-400" />
-                    <span>সম্প্রতি মাল আসা-যাওয়ার হিসাব</span>
-                </h2>
-                <Link href="/ledger" class="text-xs text-amber-400 hover:text-amber-300 font-bold">সব হিসাব দেখুন</Link>
-            </div>
-
-            <div class="overflow-x-auto">
-                <table class="w-full text-left text-xs text-slate-300">
-                    <thead class="border-b border-slate-800 text-slate-400 font-bold uppercase text-[10px]">
-                        <tr>
-                            <th class="pb-2.5">তারিখ</th>
-                            <th class="pb-2.5">মুভমেন্টের ধরন</th>
-                            <th class="pb-2.5">পণ্য / উপাদান</th>
-                            <th class="pb-2.5 text-right">ইন (In)</th>
-                            <th class="pb-2.5 text-right">আউট (Out)</th>
-                            <th class="pb-2.5 text-right">অবশিষ্ট স্টক</th>
-                            <th class="pb-2.5 text-right">ইউনিট কস্ট</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-800/60">
-                        <tr v-for="mv in recentMovements" :key="mv.id" class="hover:bg-slate-800/40 transition">
-                            <td class="py-3 font-mono text-slate-400">{{ mv.transaction_date }}</td>
-                            <td class="py-3">
-                                <span 
-                                    :class="[
-                                        'px-2 py-0.5 rounded-md text-[10px] font-bold uppercase',
-                                        mv.quantity_in > 0 ? 'bg-emerald-950/60 text-emerald-400 border border-emerald-800/40' : 'bg-amber-950/60 text-amber-400 border border-amber-800/40'
-                                    ]"
-                                >
-                                    {{ mv.movement_type.replace('_', ' ') }}
-                                </span>
-                            </td>
-                            <td class="py-3 font-bold text-white">{{ mv.product ? mv.product.name : 'Product' }}</td>
-                            <td class="py-3 text-right font-mono text-emerald-400 font-bold">
-                                {{ mv.quantity_in > 0 ? '+' + Number(mv.quantity_in).toFixed(2) : '—' }}
-                            </td>
-                            <td class="py-3 text-right font-mono text-amber-400 font-bold">
-                                {{ mv.quantity_out > 0 ? '-' + Number(mv.quantity_out).toFixed(2) : '—' }}
-                            </td>
-                            <td class="py-3 text-right font-mono font-black text-slate-200">
-                                {{ Number(mv.balance_after ?? mv.ending_stock ?? 0).toFixed(2) }}
-                            </td>
-                            <td class="py-3 text-right font-mono text-slate-300">
-                                ৳{{ Number(mv.unit_cost).toFixed(2) }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                <Link href="/suppliers/active" class="bg-slate-900 border border-slate-800 hover:bg-slate-800/40 rounded-xl p-4 flex items-center justify-between transition">
+                    <div class="flex items-center gap-3">
+                        <Store class="w-5 h-5 text-slate-400" />
+                        <div>
+                            <div class="text-xs sm:text-sm font-semibold text-white">মহাজন ও বাকি</div>
+                            <div class="text-[11px] text-slate-400 tabular-nums">মোট বাকি: {{ fmt(supplierStats.total_payable) }}</div>
+                        </div>
+                    </div>
+                    <ArrowRight class="w-4 h-4 text-slate-400" />
+                </Link>
             </div>
         </div>
     </AppLayout>

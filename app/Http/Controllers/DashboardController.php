@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\DailyClosing;
 use App\Models\Employee;
 use App\Models\EmployeeAdvance;
 use App\Models\EmployeeAttendance;
@@ -12,6 +13,7 @@ use App\Models\SalaryPayment;
 use App\Models\StockLedger;
 use App\Models\Supplier;
 use App\Models\SupplierPayment;
+use App\Services\CashReconciliationService;
 use App\Services\EmployeeService;
 use App\Services\ProfitLossService;
 use Illuminate\Http\Request;
@@ -22,7 +24,8 @@ class DashboardController extends Controller
 {
     public function __construct(
         protected ProfitLossService $profitLossService,
-        protected EmployeeService $employeeService
+        protected EmployeeService $employeeService,
+        protected CashReconciliationService $cashReconciliationService
     ) {}
 
     public function index(Request $request): Response
@@ -67,9 +70,67 @@ class DashboardController extends Controller
         $totalStaffAdvances = (float) EmployeeAdvance::sum('remaining_balance');
         $recentSalaryPayments = SalaryPayment::with(['employee', 'account'])->latest('payment_date')->limit(5)->get();
 
+        // Unified Two-List Overview for the calm home screen
+        $cashRec = $this->cashReconciliationService->getReconciliationData($today);
+        $closing = DailyClosing::whereDate('closing_date', $today)->first();
+
+        $yesterdayCash = $closing ? (float) $closing->yesterday_cash : (float) $cashRec['yesterday_closing_cash'];
+        $currentCash = $closing && $closing->closing_cash !== null
+            ? (float) $closing->closing_cash
+            : ($cashRec['counted_closing_cash'] !== null
+                ? (float) $cashRec['counted_closing_cash']
+                : (float) ($cashRec['cash_account']?->current_balance ?? 0.0));
+
+        $recordedSales = (float) ($summary['sales']['total_sales'] ?? 0.0);
+        $salesTotal = $closing && (float) $closing->total_sales > 0
+            ? (float) $closing->total_sales
+            : ($recordedSales > 0 ? $recordedSales : (float) $cashRec['estimated_total_sales']);
+
+        $pnlCostTotal = $closing
+            ? (float) $closing->total_pnl_cost
+            : round((float) ($summary['cost_of_materials']['total'] ?? 0.0) + (float) ($summary['operating_costs']['total'] ?? 0.0), 2);
+
+        $netProfit = $closing
+            ? (float) $closing->net_profit
+            : round($salesTotal - $pnlCostTotal, 2);
+
+        $cashOutflowItems = collect($cashRec['payments_breakdown'] ?? [])
+            ->map(fn ($txn) => [
+                'id' => $txn->id,
+                'label' => $txn->notes ?: 'ক্যাশ প্রদান',
+                'amount' => round((float) $txn->amount, 2),
+                'reference_type' => $txn->reference_type ? class_basename($txn->reference_type) : null,
+            ])
+            ->values()
+            ->all();
+
+        $duePurchasesToday = (float) Purchase::whereDate('purchase_date', $today)
+            ->where(fn ($q) => $q->whereNull('reversal_status')->orWhere('reversal_status', '!=', 'voided'))
+            ->get()
+            ->sum(fn ($p) => max(0.0, (float) $p->total_amount - (float) $p->paid_amount));
+
+        $oldDuePaidToday = (float) SupplierPayment::whereDate('payment_date', $today)
+            ->where(fn ($q) => $q->whereNull('reversal_status')->orWhere('reversal_status', '!=', 'voided'))
+            ->sum('amount');
+
         return Inertia::render('Dashboard', [
             'selectedDate' => $today,
             'summary' => $summary,
+            'overview' => [
+                'yesterday_cash' => round($yesterdayCash, 2),
+                'current_cash' => round($currentCash, 2),
+                'cash_outflows_total' => round((float) $cashRec['today_cash_payments'], 2),
+                'cash_outflow_items' => $cashOutflowItems,
+                'sales_total' => round($salesTotal, 2),
+                'pnl_cost_total' => round($pnlCostTotal, 2),
+                'net_profit' => round($netProfit, 2),
+                'stock_consumption_today' => round((float) ($summary['cost_of_materials']['total'] ?? 0.0), 2),
+                'staff_salary_today' => round((float) ($summary['operating_costs']['salary_cost'] ?? 0.0), 2),
+                'operating_expenses_today' => round((float) ($summary['operating_costs']['operating_expenses'] ?? 0.0), 2),
+                'due_purchases_today' => round($duePurchasesToday, 2),
+                'old_due_paid_today' => round($oldDuePaidToday, 2),
+                'has_saved_closing' => (bool) $closing,
+            ],
             'lowStockProducts' => $lowStockProducts,
             'accounts' => $accounts,
             'recentMovements' => $recentMovements,

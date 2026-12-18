@@ -131,6 +131,14 @@ class ProfitCalculatorController extends Controller
                 'opening_cash' => round((float) $cashRec['opening_cash'], 2),
                 'today_cash_outflows' => round((float) $cashRec['today_cash_payments'], 2),
                 'counted_closing_cash' => $cashRec['counted_closing_cash'],
+                'cash_outflow_items' => collect($cashRec['payments_breakdown'] ?? [])
+                    ->map(fn ($txn) => [
+                        'id' => $txn->id,
+                        'label' => $txn->notes ?: 'ক্যাশ প্রদান',
+                        'amount' => round((float) $txn->amount, 2),
+                    ])
+                    ->values()
+                    ->all(),
             ],
             'presets' => $presets,
             'closing' => $closing,

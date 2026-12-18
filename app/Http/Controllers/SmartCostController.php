@@ -16,6 +16,7 @@ use App\Models\SalaryPayment;
 use App\Models\SavedCostTemplate;
 use App\Models\Supplier;
 use App\Models\SupplierPayment;
+use App\Services\CashReconciliationService;
 use App\Services\SmartCostService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,7 +27,8 @@ use Inertia\Response;
 class SmartCostController extends Controller
 {
     public function __construct(
-        protected SmartCostService $smartCostService
+        protected SmartCostService $smartCostService,
+        protected CashReconciliationService $cashReconciliationService
     ) {}
 
     public function index(Request $request): Response
@@ -219,6 +221,23 @@ class SmartCostController extends Controller
             'recentSalaryPayments' => $recentSalaryPayments,
             'recentAdvances' => $recentAdvances,
             'recentSupplierPayments' => $recentSupplierPayments,
+            'cashOutflows' => (function () use ($date): array {
+                $rec = $this->cashReconciliationService->getReconciliationData($date);
+
+                return [
+                    'yesterday_cash' => round((float) $rec['yesterday_closing_cash'], 2),
+                    'total' => round((float) $rec['today_cash_payments'], 2),
+                    'items' => collect($rec['payments_breakdown'] ?? [])
+                        ->map(fn ($txn) => [
+                            'id' => $txn->id,
+                            'label' => $txn->notes ?: 'ক্যাশ প্রদান',
+                            'amount' => round((float) $txn->amount, 2),
+                            'reference_type' => $txn->reference_type ? class_basename($txn->reference_type) : null,
+                        ])
+                        ->values()
+                        ->all(),
+                ];
+            })(),
             'dailySummary' => $dailySummary,
             'selectedDate' => $date,
             'filters' => [

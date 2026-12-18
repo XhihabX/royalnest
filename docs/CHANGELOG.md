@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2026-12-18] — Professional Calm UI Redesign (4 Core Mobile-First Bangla Screens & Two-List Architecture)
+
+**What:**
+1. **Two-List Controller Data** (`app/Http/Controllers/DashboardController.php`, `app/Http/Controllers/SmartCostController.php`, `app/Http/Controllers/ProfitCalculatorController.php`):
+   - Added unified `overview`, `cashOutflows`, and itemized `cash_outflow_items` props (preserving all existing props) so the two core lists — **List 1: সেল বের করার লিস্ট (Cash Outflows)** and **List 2: লাভ-লসের খরচের লিস্ট (P&L Costs)** — stay strictly synchronized across Home, Entry, and Calculator.
+2. **Calm Single-Row Navigation** (`resources/js/Layouts/AppLayout.vue`):
+   - Replaced the double-row header, 3 dropdown menus, glowing voice pill, and floating 3D mobile button with a flat, calm single-row header (6 core links + 1 single `আরও` dropdown) and a 5-item flat mobile bottom bar (`হোম`, `এন্ট্রি`, `হিসাব`, `রিপোর্ট`, `মেনু`). All existing 25+ modules remain accessible inside `আরও` and the mobile drawer.
+3. **Redesigned Home Screen** (`resources/js/Pages/Dashboard.vue`):
+   - Removed all decorative blur glows and rainbow gradients; replaced with 4 calm `tabular-nums` KPI cards (`গতকালকের ক্যাশ`, `সেল`, `লাভ/লস`, `নগদ`), 2 primary actions (`নতুন এন্ট্রি`, `দৈনিক রিপোর্ট`), both dedicated lists side-by-side, gentle attendance reminder, and a 3-tile operations footer.
+4. **Simplified Universal Entry** (`resources/js/Pages/Costs/Index.vue`):
+   - Replaced the 1,064-line form (6 accounting tiles + 7 English tabs) with a calm 4-tab Bangla form (`মাল/বাজার কেনা`, `সাধারণ খরচ`, `পুরানো বিল শোধ`, `স্টাফ পেমেন্ট`) with 1-tap `নগদ / বাকি / আংশিক` pills, live staff payable display, compact voice trigger, and a 2-tab side/bottom list (`সেল বের করার লিস্ট` and `সব এন্ট্রি (৪ ভাগ)`).
+5. **3-Step Sales & P&L Workspace** (`resources/js/Pages/Calculator/Daily.vue`):
+   - Rebuilt into 3 clean steps (**ধাপ ১: সেল বের করুন**, **ধাপ ২: লাভ-লসের খরচ**, **ধাপ ৩: ফাইনাল ও একটাই `সব সেভ করুন` বাটন**) with collapsible List 1 cash drawer items, collapsible digital sales, `খরচ / বাকি` stock toggle, checkboxes for expenses/presets/reminders, and one unified save button.
+
+---
+
 ## [2026-12-18] — Calm 3-Theme UI, Sync Integrity Fixes, Custom Attendance Wages, Daily Closing Sheet & Bangla Report Image Export
 
 **What:**
