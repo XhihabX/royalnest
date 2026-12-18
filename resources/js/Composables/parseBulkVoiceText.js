@@ -195,6 +195,15 @@ const splitIntoClauses = (normalized) => {
     return merged;
 };
 
+export const parseSingleVoiceItem = (rawText, context = {}) => {
+    if (!rawText || !String(rawText).trim()) return null;
+    const normalized = normalizeSpokenNumbers(rawText).replace(/[\r\n]+/g, ' ').trim();
+    if (normalized.length < 2) return null;
+    const rows = parseBulkVoiceText(normalized.replace(/[,\u060C।;]+/g, ' '), context);
+    if (!rows.length) return null;
+    return { ...rows[0], raw_spoken: String(rawText).trim() };
+};
+
 export const parseBulkVoiceText = (rawText, { products = [], employees = [], suppliers = [] } = {}) => {
     if (!rawText || !String(rawText).trim()) return [];
     const normalized = normalizeSpokenNumbers(rawText);

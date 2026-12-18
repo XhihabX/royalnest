@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2026-12-18] — One-by-One Voice Entry Mode (Separate Auto-Appended Cards)
+
+**What:**
+- Upgraded `BulkVoiceEntryModal.vue` with **`একটা করে বলুন`** as the default mode alongside **`সব একসাথে / পেস্ট`**.
+- Speaking 1 item (single-shot recognition) and pausing automatically appends it as its own numbered editable card (`1, 2, 3...`) with a quote of the raw spoken text, clears the input box, and flips the mic label to **`পরেরটা বলুন`** — never merging with or overwriting earlier items.
+- Added `parseSingleVoiceItem()` to `resources/js/Composables/parseBulkVoiceText.js` so single-item voice dictation stays cleanly isolated as one entry, and preserved `সব একসাথে / পেস্ট` for multi-line pasting.
+
+---
+
 ## [2026-12-18] — Reliable Continuous Voice Engine & Zero-Comma Bangla Bulk Parser
 
 **What:**
