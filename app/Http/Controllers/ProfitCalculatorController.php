@@ -6,10 +6,14 @@ use App\Models\Consumption;
 use App\Models\DailyClosing;
 use App\Models\DailyCostPreset;
 use App\Models\DailySale;
+use App\Models\EmployeeAdvance;
 use App\Models\FinancialAccount;
 use App\Models\OperatingExpense;
 use App\Models\Product;
+use App\Models\Purchase;
+use App\Models\SalaryPayment;
 use App\Models\StockBatch;
+use App\Models\SupplierPayment;
 use App\Services\CashReconciliationService;
 use App\Services\ConsumptionRevisionService;
 use App\Services\ConsumptionService;
@@ -114,6 +118,130 @@ class ProfitCalculatorController extends Controller
             ->get();
         $closing = DailyClosing::whereDate('closing_date', $date)->first();
 
+        // Unified List 1 entries (all active today's transactions) ready for 1-tap import into P&L List 2
+        $importableEntries = [];
+
+        $todayPurchases = Purchase::whereDate('purchase_date', $date)
+            ->where(fn ($q) => $q->whereNull('reversal_status')->orWhere('reversal_status', '!=', 'voided'))
+            ->with(['supplier', 'items.product'])
+            ->orderBy('id')
+            ->get();
+
+        foreach ($todayPurchases as $p) {
+            $total = round((float) $p->total_amount, 2);
+            $paid = round((float) $p->paid_amount, 2);
+            $due = max(0.0, round($total - $paid, 2));
+            $isDue = $due > 0.01;
+            $itemsText = $p->items->map(fn ($it) => ($it->product?->name ?? 'পণ্য').' ('.((float) $it->purchase_quantity).' '.$it->purchase_unit.')')->implode(', ');
+            $importableEntries[] = [
+                'key' => "purchase-{$p->id}",
+                'source_type' => 'purchase',
+                'source_id' => $p->id,
+                'label' => $itemsText ?: ($p->supplier?->name ?? 'বাজার'),
+                'sublabel' => $isDue
+                    ? ($p->supplier?->name ? "{$p->supplier->name} • বাকি ৳".number_format($due, 0) : 'বাকি ৳'.number_format($due, 0))
+                    : ($p->supplier?->name ?: 'নগদ বাজার'),
+                'badge' => $isDue ? 'due_purchase' : 'cash_purchase',
+                'badge_label' => $isDue ? 'বাকি বাজার' : 'নগদ বাজার',
+                'amount' => $total,
+                'paid_amount' => $paid,
+                'is_cash_out' => $paid > 0,
+                'recommended' => false,
+                'dimmed' => (bool) $p->is_purchase_and_consume,
+                'hint' => $p->is_purchase_and_consume ? 'আজই শেষ — স্টক খরচে যোগ আছে' : 'স্টকে যুক্ত — চাইলে নিন',
+            ];
+        }
+
+        foreach ($operatingExpenses as $e) {
+            $importableEntries[] = [
+                'key' => "expense-{$e->id}",
+                'source_type' => 'expense',
+                'source_id' => $e->id,
+                'label' => $e->payee ?: ($e->notes ?: $e->category),
+                'sublabel' => $e->financialAccount?->name ?? 'ক্যাশ',
+                'badge' => 'expense',
+                'badge_label' => 'সাধারণ খরচ',
+                'amount' => round((float) $e->amount, 2),
+                'paid_amount' => round((float) $e->amount, 2),
+                'is_cash_out' => ($e->financialAccount?->type ?? 'cash') === 'cash',
+                'recommended' => true,
+                'dimmed' => false,
+                'hint' => 'সুপারিশকৃত',
+            ];
+        }
+
+        $todaySupplierPayments = SupplierPayment::whereDate('payment_date', $date)
+            ->where(fn ($q) => $q->whereNull('reversal_status')->orWhere('reversal_status', '!=', 'voided'))
+            ->with(['supplier', 'account'])
+            ->orderBy('id')
+            ->get();
+
+        foreach ($todaySupplierPayments as $sp) {
+            $importableEntries[] = [
+                'key' => "supplier_payment-{$sp->id}",
+                'source_type' => 'supplier_payment',
+                'source_id' => $sp->id,
+                'label' => ($sp->supplier?->name ?? 'মহাজন').' — পুরানো বিল',
+                'sublabel' => $sp->account?->name ?? 'ক্যাশ',
+                'badge' => 'old_due',
+                'badge_label' => 'পুরানো বিল',
+                'amount' => round((float) $sp->amount, 2),
+                'paid_amount' => round((float) $sp->amount, 2),
+                'is_cash_out' => ($sp->account?->type ?? 'cash') === 'cash',
+                'recommended' => false,
+                'dimmed' => true,
+                'hint' => 'আগের বিল (সাধারণত বাদ)',
+            ];
+        }
+
+        $todaySalaries = SalaryPayment::whereDate('payment_date', $date)
+            ->where(fn ($q) => $q->whereNull('reversal_status')->orWhere('reversal_status', '!=', 'voided'))
+            ->with(['employee', 'account'])
+            ->orderBy('id')
+            ->get();
+
+        foreach ($todaySalaries as $s) {
+            $importableEntries[] = [
+                'key' => "salary-{$s->id}",
+                'source_type' => 'salary_payment',
+                'source_id' => $s->id,
+                'label' => 'বেতন: '.($s->employee?->name ?? 'স্টাফ'),
+                'sublabel' => $s->account?->name ?? 'ক্যাশ',
+                'badge' => 'staff',
+                'badge_label' => 'স্টাফ পেমেন্ট',
+                'amount' => round((float) $s->amount, 2),
+                'paid_amount' => round((float) $s->amount, 2),
+                'is_cash_out' => ($s->account?->type ?? 'cash') === 'cash',
+                'recommended' => false,
+                'dimmed' => true,
+                'hint' => 'হাজিরা বিল অটো যোগ আছে',
+            ];
+        }
+
+        $todayAdvances = EmployeeAdvance::whereDate('advance_date', $date)
+            ->where(fn ($q) => $q->whereNull('reversal_status')->orWhere('reversal_status', '!=', 'voided'))
+            ->with(['employee', 'account'])
+            ->orderBy('id')
+            ->get();
+
+        foreach ($todayAdvances as $a) {
+            $importableEntries[] = [
+                'key' => "advance-{$a->id}",
+                'source_type' => 'salary_advance',
+                'source_id' => $a->id,
+                'label' => 'অগ্রিম: '.($a->employee?->name ?? 'স্টাফ'),
+                'sublabel' => $a->account?->name ?? 'ক্যাশ',
+                'badge' => 'staff',
+                'badge_label' => 'স্টাফ অগ্রিম',
+                'amount' => round((float) $a->amount, 2),
+                'paid_amount' => round((float) $a->amount, 2),
+                'is_cash_out' => ($a->account?->type ?? 'cash') === 'cash',
+                'recommended' => false,
+                'dimmed' => true,
+                'hint' => 'হাজিরা বিল অটো যোগ আছে',
+            ];
+        }
+
         return Inertia::render('Calculator/Daily', [
             'date' => $date,
             'products' => $products,
@@ -142,6 +270,7 @@ class ProfitCalculatorController extends Controller
             ],
             'presets' => $presets,
             'closing' => $closing,
+            'importableEntries' => $importableEntries,
         ]);
     }
 
@@ -295,6 +424,7 @@ class ProfitCalculatorController extends Controller
             'extra_items' => 'nullable|array',
             'extra_items.*.name' => 'required|string|max:120',
             'extra_items.*.amount' => 'required|numeric|min:0',
+            'extra_items.*.source_key' => 'nullable|string|max:80',
             'include_staff_salary' => 'nullable|boolean',
             'include_consumptions' => 'nullable|boolean',
             'total_pnl_cost' => 'required|numeric|min:0',

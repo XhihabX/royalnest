@@ -406,4 +406,92 @@ class SyncIntegrityAndCustomAttendanceWageTest extends TestCase
                 ->has('buckets.due_purchases', 1)
             );
     }
+
+    public function test_bulk_cost_entry_and_calculator_one_tap_importable_entries(): void
+    {
+        $category = Category::create([
+            'name' => 'কাঁচামাল',
+            'slug' => 'raw-bulk',
+            'type' => 'raw_material',
+            'is_active' => true,
+        ]);
+        $supplier = Supplier::create([
+            'name' => 'রহমান ট্রেডার্স',
+            'company_name' => 'রহমান ট্রেডার্স',
+            'status' => 'active',
+            'is_active' => true,
+        ]);
+        $rice = Product::create([
+            'name' => 'চাল',
+            'code' => 'RICE-B',
+            'category_id' => $category->id,
+            'product_type' => 'raw_material',
+            'base_unit' => 'kg',
+            'purchase_unit' => 'kg',
+            'conversion_factor' => 1,
+            'cost_price' => 100,
+            'current_stock' => 0,
+            'is_active' => true,
+        ]);
+        $emp = app(EmployeeService::class)->createEmployee([
+            'name' => 'করিম',
+            'role' => 'হেল্পার',
+            'agreed_salary' => 500,
+            'joining_date' => '2026-12-01',
+        ]);
+
+        // Bulk import 4 mixed entries in one atomic request
+        $this->actingAs($this->user)
+            ->post('/daily-costs/bulk', [
+                'transaction_date' => '2026-12-18',
+                'entries' => [
+                    [
+                        'transaction_type' => 'purchase',
+                        'product_id' => $rice->id,
+                        'supplier_id' => $supplier->id,
+                        'quantity' => 5,
+                        'unit' => 'kg',
+                        'unit_price' => 120,
+                        'amount' => 600,
+                        'paid_amount' => 600,
+                    ],
+                    [
+                        'transaction_type' => 'purchase',
+                        'product_id' => $rice->id,
+                        'supplier_id' => $supplier->id,
+                        'quantity' => 5,
+                        'unit' => 'kg',
+                        'unit_price' => 120,
+                        'amount' => 600,
+                        'paid_amount' => 0,
+                    ],
+                    [
+                        'transaction_type' => 'expense',
+                        'name' => 'রিকশা ভাড়া',
+                        'expense_category' => 'transport',
+                        'amount' => 50,
+                    ],
+                    [
+                        'transaction_type' => 'salary_payment',
+                        'employee_id' => $emp->id,
+                        'amount' => 500,
+                    ],
+                ],
+            ])
+            ->assertRedirect();
+
+        $rice->refresh();
+        $this->assertEquals(10.0, (float) $rice->current_stock);
+
+        $supplier->refresh();
+        $this->assertEquals(600.0, (float) $supplier->current_balance);
+
+        // Calculator exposes all 4 entries for 1-tap import into P&L List 2
+        $this->actingAs($this->user)
+            ->get('/calculator?date=2026-12-18')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->has('importableEntries', 4)
+            );
+    }
 }

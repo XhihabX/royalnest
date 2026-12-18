@@ -21,6 +21,7 @@ use App\Services\SmartCostService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -301,6 +302,72 @@ class SmartCostController extends Controller
         $result = $this->smartCostService->recordCost($validated, $userId);
 
         return redirect()->back()->with('success', $result['message']);
+    }
+
+    /**
+     * Atomically record multiple cost/purchase/staff entries from the Bulk Queue or Bulk Voice Import.
+     */
+    public function storeBulk(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'transaction_date' => 'required|date',
+            'entries' => 'required|array|min:1|max:100',
+            'entries.*.transaction_type' => 'required|in:purchase,expense,salary_payment,salary_advance,supplier_payment,other',
+            'entries.*.name' => 'nullable|string|max:255',
+            'entries.*.payee' => 'nullable|string|max:255',
+            'entries.*.product_id' => 'nullable|exists:products,id',
+            'entries.*.supplier_id' => 'nullable|exists:suppliers,id',
+            'entries.*.employee_id' => 'nullable|exists:employees,id',
+            'entries.*.expense_category' => 'nullable|string|max:50',
+            'entries.*.quantity' => 'nullable|numeric|min:0.0001',
+            'entries.*.unit' => 'nullable|string|max:20',
+            'entries.*.unit_price' => 'nullable|numeric|min:0',
+            'entries.*.amount' => 'nullable|numeric|min:0',
+            'entries.*.paid_amount' => 'nullable|numeric|min:0',
+            'entries.*.payment_account_id' => 'nullable|exists:financial_accounts,id',
+            'entries.*.is_purchase_and_consume' => 'nullable|boolean',
+            'entries.*.notes' => 'nullable|string|max:500',
+        ]);
+
+        $date = $validated['transaction_date'];
+        $userId = auth()->id() ?: 1;
+        $entries = $validated['entries'];
+        $defaultCash = FinancialAccount::where('type', 'cash')->where('is_active', true)->first();
+        $defaultCashId = $defaultCash ? $defaultCash->id : null;
+
+        DB::transaction(function () use ($entries, $date, $userId, $defaultCashId) {
+            foreach ($entries as $entry) {
+                $type = $entry['transaction_type'];
+
+                // If a bulk/voice row has no matched inventory product, record cleanly as an operating expense
+                if ($type === 'purchase' && empty($entry['product_id'])) {
+                    $type = 'expense';
+                    $entry['expense_category'] = $entry['expense_category'] ?: 'other';
+                    $qty = (float) ($entry['quantity'] ?? 1);
+                    $unitPrice = (float) ($entry['unit_price'] ?? 0);
+                    $entry['amount'] = ! empty($entry['amount']) ? (float) $entry['amount'] : round($qty * $unitPrice, 2);
+                    $entry['payee'] = $entry['name'] ?? ($entry['notes'] ?? 'খুচরা বাজার');
+                }
+
+                // Skip zero-amount expense rows safely
+                if ($type === 'expense' && (float) ($entry['amount'] ?? 0) <= 0) {
+                    continue;
+                }
+
+                $payload = array_merge($entry, [
+                    'transaction_type' => $type,
+                    'transaction_date' => $date,
+                    'salary_month' => substr($date, 0, 7),
+                    'payment_account_id' => ! empty($entry['payment_account_id']) ? (int) $entry['payment_account_id'] : $defaultCashId,
+                ]);
+
+                $this->smartCostService->recordCost($payload, $userId);
+            }
+        });
+
+        $count = count($entries);
+
+        return redirect()->back()->with('success', "{$count}টি এন্ট্রি একসাথে সেভ ও সিঙ্ক হয়েছে।");
     }
 
     public function toggleFavorite(SavedCostTemplate $template): RedirectResponse

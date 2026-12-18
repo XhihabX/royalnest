@@ -2,7 +2,7 @@
 import { ref, computed, watch } from 'vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
-import VoiceInputButton from '@/Components/Voice/VoiceInputButton.vue';
+import BulkVoiceEntryModal from '@/Components/Voice/BulkVoiceEntryModal.vue';
 import {
     Calendar,
     Truck,
@@ -13,6 +13,10 @@ import {
     ArrowRight,
     FileText,
     Star,
+    Mic,
+    Plus,
+    Trash2,
+    ChevronDown,
 } from 'lucide-vue-next';
 
 const props = defineProps({
@@ -35,6 +39,11 @@ const date = ref(props.selectedDate || new Date().toISOString().split('T')[0]);
 const activeTab = ref('purchase'); // purchase, expense, supplier_payment, staff
 const staffMode = ref('salary_payment'); // salary_payment, salary_advance
 const paymentMode = ref('cash'); // cash, due, partial
+const showMoreOptions = ref(false);
+const showBulkVoice = ref(false);
+const bulkSaving = ref(false);
+const queue = ref([]);
+
 const listTab = ref('cash_list'); // cash_list, four_buckets
 const bucketFilter = ref('all'); // all, cash, due, old_due, other
 
@@ -91,9 +100,7 @@ const switchTab = (tab) => {
 };
 
 watch(staffMode, (mode) => {
-    if (activeTab.value === 'staff') {
-        form.transaction_type = mode;
-    }
+    if (activeTab.value === 'staff') form.transaction_type = mode;
 });
 
 const purchaseTotal = computed(() => {
@@ -164,25 +171,104 @@ const applyShortcut = (tpl) => {
     if (tpl.default_payment_account_id) form.payment_account_id = tpl.default_payment_account_id;
 };
 
-const onVoiceApply = (parsed) => {
-    if (parsed.transaction_type === 'salary_payment' || parsed.transaction_type === 'salary_advance') {
-        staffMode.value = parsed.transaction_type;
-        switchTab('staff');
-    } else if (['purchase', 'expense', 'supplier_payment'].includes(parsed.transaction_type)) {
-        switchTab(parsed.transaction_type);
+const resetFormFields = () => {
+    form.product_id = '';
+    form.quantity = 1;
+    form.unit_price = '';
+    form.amount = '';
+    form.paid_amount = 0;
+    form.notes = '';
+    form.payee = '';
+    form.is_purchase_and_consume = false;
+    form.save_as_template = false;
+    form.template_id = null;
+    paymentMode.value = 'cash';
+};
+
+const addCurrentToQueue = () => {
+    const type = activeTab.value === 'staff' ? staffMode.value : activeTab.value;
+    const total = type === 'purchase' ? purchaseTotal.value : (parseFloat(form.amount) || 0);
+    if (total <= 0) return;
+    if (type === 'purchase' && !form.product_id) return;
+    if (type === 'supplier_payment' && !form.supplier_id) return;
+    if ((type === 'salary_payment' || type === 'salary_advance') && !form.employee_id) return;
+
+    queue.value.push({
+        uid: Math.random().toString(36).slice(2, 9),
+        transaction_type: type,
+        name: selectedProduct.value?.name || selectedEmployee.value?.name || selectedSupplier.value?.name || form.payee || expenseCategories.find(c => c.value === form.expense_category)?.label || 'খরচ',
+        product_id: form.product_id || '',
+        supplier_id: form.supplier_id || '',
+        employee_id: form.employee_id || '',
+        expense_category: form.expense_category || 'other',
+        quantity: parseFloat(form.quantity) || 1,
+        unit: form.unit || 'kg',
+        amount: total,
+        paid_amount: type === 'purchase' ? (parseFloat(form.paid_amount) || 0) : total,
+        payment_mode: type === 'purchase' ? paymentMode.value : 'cash',
+        payment_account_id: form.payment_account_id || defaultCashAccountId.value,
+        is_purchase_and_consume: form.is_purchase_and_consume,
+        notes: form.notes || '',
+    });
+    resetFormFields();
+};
+
+const removeFromQueue = (idx) => queue.value.splice(idx, 1);
+
+const appendVoiceToQueue = (rows) => {
+    for (const r of rows) {
+        queue.value.push({
+            ...r,
+            paid_amount: r.transaction_type === 'purchase' ? (r.payment_mode === 'due' ? 0 : Number(r.amount || 0)) : Number(r.amount || 0),
+            payment_account_id: defaultCashAccountId.value,
+        });
     }
-    if (parsed.product_id) {
-        form.product_id = parsed.product_id;
-        onProductChange();
-    }
-    if (parsed.supplier_id) form.supplier_id = parsed.supplier_id;
-    if (parsed.employee_id) form.employee_id = parsed.employee_id;
-    if (parsed.quantity) form.quantity = parsed.quantity;
-    if (parsed.unit_price) form.unit_price = parsed.unit_price;
-    if (parsed.amount) form.amount = parsed.amount;
-    if (parsed.expense_category) form.expense_category = parsed.expense_category;
-    if (parsed.note || parsed.notes) form.notes = parsed.note || parsed.notes;
-    if (parsed.is_due) setPaymentMode('due');
+};
+
+const queueTotal = computed(() => queue.value.reduce((s, r) => s + Number(r.amount || 0), 0));
+
+const toBulkPayload = (rows) => rows.map(r => {
+    const amt = Number(r.amount || 0);
+    const qty = parseFloat(r.quantity) || 1;
+    const isDue = r.transaction_type === 'purchase' && r.payment_mode === 'due';
+    const paid = r.transaction_type === 'purchase'
+        ? (isDue ? 0 : (r.payment_mode === 'partial' ? Number(r.paid_amount || 0) : amt))
+        : amt;
+    return {
+        transaction_type: r.transaction_type,
+        name: r.name,
+        payee: r.name,
+        product_id: r.product_id || null,
+        supplier_id: r.supplier_id || null,
+        employee_id: r.employee_id || null,
+        expense_category: r.expense_category || 'other',
+        quantity: qty,
+        unit: r.unit || 'kg',
+        unit_price: r.transaction_type === 'purchase' ? Number((amt / qty).toFixed(4)) : amt,
+        amount: amt,
+        paid_amount: paid,
+        payment_account_id: paid > 0 ? (r.payment_account_id || defaultCashAccountId.value) : null,
+        is_purchase_and_consume: Boolean(r.is_purchase_and_consume),
+        notes: r.notes || '',
+    };
+});
+
+const submitBulkRows = (rows, clearQueue = true) => {
+    if (!rows.length) return;
+    bulkSaving.value = true;
+    router.post('/daily-costs/bulk', {
+        transaction_date: date.value,
+        entries: toBulkPayload(rows),
+    }, {
+        preserveScroll: true,
+        onSuccess: () => {
+            if (clearQueue) queue.value = [];
+            showBulkVoice.value = false;
+        },
+        onFinish: () => {
+            bulkSaving.value = false;
+        },
+    });
 };
 
 const changeDate = (newDate) => {
@@ -190,7 +276,7 @@ const changeDate = (newDate) => {
     router.get('/daily-costs', { date: newDate }, { preserveState: false });
 };
 
-const submit = () => {
+const submitSingle = () => {
     form.transaction_date = date.value;
     form.salary_month = date.value.slice(0, 7);
     if (!form.payment_account_id) form.payment_account_id = defaultCashAccountId.value;
@@ -199,21 +285,9 @@ const submit = () => {
     } else if (activeTab.value === 'expense' && !form.name) {
         form.name = form.payee || expenseCategories.find(c => c.value === form.expense_category)?.label || 'খরচ';
     }
-
     form.post('/daily-costs', {
         preserveScroll: true,
-        onSuccess: () => {
-            form.quantity = 1;
-            form.unit_price = '';
-            form.amount = '';
-            form.paid_amount = 0;
-            form.notes = '';
-            form.payee = '';
-            form.is_purchase_and_consume = false;
-            form.save_as_template = false;
-            form.template_id = null;
-            paymentMode.value = 'cash';
-        },
+        onSuccess: () => resetFormFields(),
     });
 };
 
@@ -230,6 +304,14 @@ const voidExpense = (e) => {
         router.post(`/operating-expenses/${e.id}/void`, { reason: reason.trim() }, { preserveScroll: true });
     }
 };
+
+const typeLabel = (t) => ({
+    purchase: 'বাজার',
+    expense: 'খরচ',
+    salary_payment: 'বেতন',
+    salary_advance: 'অগ্রিম',
+    supplier_payment: 'বিল শোধ',
+}[t] || 'এন্ট্রি');
 
 const cashPurchases = computed(() =>
     (props.recentPurchases || []).filter(p => Number(p.paid_amount || 0) >= Number(p.total_amount || 0) && Number(p.total_amount || 0) > 0)
@@ -255,33 +337,27 @@ const hasAnyEntry = computed(() =>
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                     <h1 class="text-xl sm:text-2xl font-bold text-white tracking-tight">নতুন এন্ট্রি</h1>
-                    <p class="text-xs sm:text-sm text-slate-400 mt-0.5">বাজার, খরচ, পুরানো বিল শোধ বা স্টাফ পেমেন্ট — সব এক জায়গায়</p>
+                    <p class="text-xs sm:text-sm text-slate-400 mt-0.5">হাতে বা মুখে বলে ১টি অথবা একসাথে অনেকগুলো এন্ট্রি দিন</p>
                 </div>
 
                 <div class="flex items-center gap-2 self-start sm:self-auto">
-                    <VoiceInputButton
-                        context-type="costs"
-                        title="মুখে বলে এন্ট্রি দিন"
-                        hint='যেমন: "চাল ১০ কেজি ১২০০ টাকা নগদ" বা "করিম ৫০০ টাকা বেতন"'
-                        button-class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-800 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-200 transition cursor-pointer"
-                        @apply="onVoiceApply"
+                    <button
+                        type="button"
+                        @click="showBulkVoice = true"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-semibold transition cursor-pointer"
                     >
-                        <span>ভয়েস</span>
-                    </VoiceInputButton>
+                        <Mic class="w-3.5 h-3.5" />
+                        <span>বাল্ক ভয়েস</span>
+                    </button>
 
                     <label class="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-800 bg-slate-900 text-xs cursor-pointer">
                         <Calendar class="w-4 h-4 text-slate-400" />
-                        <input
-                            type="date"
-                            :value="date"
-                            @change="changeDate($event.target.value)"
-                            class="bg-transparent text-white font-medium focus:outline-none cursor-pointer"
-                        />
+                        <input type="date" :value="date" @change="changeDate($event.target.value)" class="bg-transparent text-white font-medium focus:outline-none cursor-pointer" />
                     </label>
                 </div>
             </div>
 
-            <!-- Quiet Saved Shortcuts Strip (only if templates exist) -->
+            <!-- Quiet Shortcuts -->
             <div v-if="quickShortcuts.length" class="flex items-center gap-2 overflow-x-auto pb-1">
                 <span class="text-xs text-slate-400 shrink-0">দ্রুত:</span>
                 <button
@@ -296,69 +372,85 @@ const hasAnyEntry = computed(() =>
                 </button>
             </div>
 
+            <!-- Bulk Queue Banner (when items queued manually or from voice) -->
+            <div v-if="queue.length" class="bg-slate-900 border border-amber-500/40 rounded-2xl p-4 sm:p-5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-800">
+                    <div>
+                        <h2 class="text-sm font-bold text-white">একসাথে সেভের তালিকা ({{ queue.length }}টি)</h2>
+                        <p class="text-[11px] text-slate-400">সব ঠিক থাকলে “সব সেভ করুন” চাপুন</p>
+                    </div>
+                    <button
+                        type="button"
+                        @click="submitBulkRows(queue, true)"
+                        :disabled="bulkSaving"
+                        class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                        <CheckCircle2 class="w-4 h-4" />
+                        <span>{{ bulkSaving ? 'সেভ হচ্ছে...' : `সব সেভ করুন (${queue.length}টি) — ${fmt(queueTotal)}` }}</span>
+                    </button>
+                </div>
+                <div class="divide-y divide-slate-800/70 max-h-56 overflow-y-auto text-xs">
+                    <div v-for="(item, idx) in queue" :key="item.uid" class="py-2 flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 text-[10px] font-semibold shrink-0">{{ typeLabel(item.transaction_type) }}</span>
+                            <span class="text-white font-medium truncate">
+                                {{ item.name }}<span v-if="item.transaction_type === 'purchase'" class="text-slate-400"> ({{ item.quantity }} {{ item.unit }})</span>
+                            </span>
+                            <button
+                                v-if="item.transaction_type === 'purchase'"
+                                type="button"
+                                @click="item.payment_mode = item.payment_mode === 'due' ? 'cash' : 'due'"
+                                :class="['px-1.5 py-0.5 rounded text-[10px] font-semibold cursor-pointer shrink-0', item.payment_mode === 'due' ? 'bg-rose-950 text-rose-300 border border-rose-800' : 'bg-emerald-950 text-emerald-300 border border-emerald-800']"
+                            >
+                                {{ item.payment_mode === 'due' ? 'বাকি' : 'নগদ' }}
+                            </button>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span class="font-semibold text-white tabular-nums">{{ fmt(item.amount) }}</span>
+                            <button type="button" @click="removeFromQueue(idx)" class="text-slate-400 hover:text-rose-400 p-1 cursor-pointer">
+                                <Trash2 class="w-3.5 h-3.5" />
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Main 2-Column Workspace -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-                <!-- Left: Clean Entry Form (7 cols) -->
+                <!-- Left: Effortless Minimal Form (7 cols) -->
                 <div class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5">
-                    <!-- 4 Clear Bangla Tabs -->
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        <button
-                            type="button"
-                            @click="switchTab('purchase')"
-                            :class="['px-3 py-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer', activeTab === 'purchase' ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800/60']"
-                        >
-                            <Truck class="w-3.5 h-3.5 shrink-0" />
-                            <span>মাল/বাজার কেনা</span>
+                        <button type="button" @click="switchTab('purchase')" :class="['px-3 py-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer', activeTab === 'purchase' ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-slate-950 border-slate-800 text-slate-300']">
+                            <Truck class="w-3.5 h-3.5 shrink-0" /> <span>মাল/বাজার</span>
                         </button>
-                        <button
-                            type="button"
-                            @click="switchTab('expense')"
-                            :class="['px-3 py-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer', activeTab === 'expense' ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800/60']"
-                        >
-                            <Receipt class="w-3.5 h-3.5 shrink-0" />
-                            <span>সাধারণ খরচ</span>
+                        <button type="button" @click="switchTab('expense')" :class="['px-3 py-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer', activeTab === 'expense' ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-slate-950 border-slate-800 text-slate-300']">
+                            <Receipt class="w-3.5 h-3.5 shrink-0" /> <span>সাধারণ খরচ</span>
                         </button>
-                        <button
-                            type="button"
-                            @click="switchTab('supplier_payment')"
-                            :class="['px-3 py-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer', activeTab === 'supplier_payment' ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800/60']"
-                        >
-                            <Store class="w-3.5 h-3.5 shrink-0" />
-                            <span>পুরানো বিল শোধ</span>
+                        <button type="button" @click="switchTab('supplier_payment')" :class="['px-3 py-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer', activeTab === 'supplier_payment' ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-slate-950 border-slate-800 text-slate-300']">
+                            <Store class="w-3.5 h-3.5 shrink-0" /> <span>বিল শোধ</span>
                         </button>
-                        <button
-                            type="button"
-                            @click="switchTab('staff')"
-                            :class="['px-3 py-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer', activeTab === 'staff' ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800/60']"
-                        >
-                            <Users class="w-3.5 h-3.5 shrink-0" />
-                            <span>স্টাফ পেমেন্ট</span>
+                        <button type="button" @click="switchTab('staff')" :class="['px-3 py-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer', activeTab === 'staff' ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-slate-950 border-slate-800 text-slate-300']">
+                            <Users class="w-3.5 h-3.5 shrink-0" /> <span>স্টাফ</span>
                         </button>
                     </div>
 
-                    <form @submit.prevent="submit" class="space-y-4 text-sm">
-                        <!-- TAB 1: PURCHASE -->
+                    <form @submit.prevent="submitSingle" class="space-y-4 text-sm">
+                        <!-- TAB 1: PURCHASE (Only 3 core fields up front!) -->
                         <template v-if="activeTab === 'purchase'">
                             <div>
                                 <div class="flex items-center justify-between mb-1.5">
-                                    <label class="text-xs font-medium text-slate-300">পণ্য বাছুন</label>
+                                    <label class="text-xs font-medium text-slate-300">পণ্য</label>
                                     <Link href="/products" class="text-[11px] text-amber-400 hover:underline">+ নতুন পণ্য</Link>
                                 </div>
-                                <select
-                                    v-model="form.product_id"
-                                    @change="onProductChange"
-                                    required
-                                    class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500"
-                                >
-                                    <option value="" disabled>পণ্যের নাম নির্বাচন করুন...</option>
+                                <select v-model="form.product_id" @change="onProductChange" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500">
+                                    <option value="" disabled>পণ্য নির্বাচন করুন...</option>
                                     <option v-for="p in products" :key="p.id" :value="p.id">
-                                        {{ p.name }} (মজুদ: {{ Number(p.current_stock || 0) }} {{ p.base_unit }} • আগের দর: ৳{{ Number(p.cost_price || 0) }})
+                                        {{ p.name }} ({{ Number(p.current_stock || 0) }} {{ p.base_unit }} • ৳{{ Number(p.cost_price || 0) }})
                                     </option>
                                 </select>
-                                <p v-if="form.errors.product_id" class="text-xs text-rose-400 mt-1">{{ form.errors.product_id }}</p>
                             </div>
 
-                            <div class="grid grid-cols-3 gap-3">
+                            <div class="grid grid-cols-3 gap-2.5">
                                 <div>
                                     <label class="block text-xs font-medium text-slate-300 mb-1.5">পরিমাণ</label>
                                     <input type="number" step="any" min="0.001" v-model="form.quantity" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-white tabular-nums focus:outline-none focus:border-amber-500" />
@@ -368,198 +460,170 @@ const hasAnyEntry = computed(() =>
                                     <input type="text" v-model="form.unit" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-white focus:outline-none focus:border-amber-500" />
                                 </div>
                                 <div>
-                                    <label class="block text-xs font-medium text-slate-300 mb-1.5">দর (৳ / একক)</label>
+                                    <label class="block text-xs font-medium text-slate-300 mb-1.5">দর (৳)</label>
                                     <input type="number" step="any" min="0" v-model="form.unit_price" required placeholder="0" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-white tabular-nums focus:outline-none focus:border-amber-500" />
                                 </div>
                             </div>
 
-                            <div class="px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
-                                <span class="text-xs font-medium text-slate-400">মোট বিল</span>
-                                <span class="text-lg font-bold text-white tabular-nums">{{ fmt(purchaseTotal) }}</span>
+                            <div class="flex items-center justify-between gap-3">
+                                <div class="grid grid-cols-3 gap-1.5 flex-1">
+                                    <button type="button" @click="setPaymentMode('cash')" :class="['py-2 rounded-xl border text-xs font-semibold cursor-pointer', paymentMode === 'cash' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-950 border-slate-800 text-slate-300']">নগদ</button>
+                                    <button type="button" @click="setPaymentMode('due')" :class="['py-2 rounded-xl border text-xs font-semibold cursor-pointer', paymentMode === 'due' ? 'bg-rose-600 text-white border-rose-600' : 'bg-slate-950 border-slate-800 text-slate-300']">বাকি</button>
+                                    <button type="button" @click="setPaymentMode('partial')" :class="['py-2 rounded-xl border text-xs font-semibold cursor-pointer', paymentMode === 'partial' ? 'bg-amber-600 text-white border-amber-600' : 'bg-slate-950 border-slate-800 text-slate-300']">আংশিক</button>
+                                </div>
+                                <div class="text-right shrink-0 pl-2">
+                                    <div class="text-[10px] text-slate-400">মোট</div>
+                                    <div class="text-base font-bold text-white tabular-nums">{{ fmt(purchaseTotal) }}</div>
+                                </div>
                             </div>
 
-                            <!-- Cash / Due / Partial -->
-                            <div>
-                                <label class="block text-xs font-medium text-slate-300 mb-1.5">পেমেন্টের ধরন</label>
-                                <div class="grid grid-cols-3 gap-2">
-                                    <button type="button" @click="setPaymentMode('cash')" :class="['py-2 rounded-xl border text-xs font-semibold transition cursor-pointer', paymentMode === 'cash' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-950 border-slate-800 text-slate-300']">নগদ</button>
-                                    <button type="button" @click="setPaymentMode('due')" :class="['py-2 rounded-xl border text-xs font-semibold transition cursor-pointer', paymentMode === 'due' ? 'bg-rose-600 text-white border-rose-600' : 'bg-slate-950 border-slate-800 text-slate-300']">বাকি</button>
-                                    <button type="button" @click="setPaymentMode('partial')" :class="['py-2 rounded-xl border text-xs font-semibold transition cursor-pointer', paymentMode === 'partial' ? 'bg-amber-600 text-white border-amber-600' : 'bg-slate-950 border-slate-800 text-slate-300']">আংশিক</button>
-                                </div>
-                                <div v-if="paymentMode === 'partial'" class="mt-2.5">
-                                    <label class="block text-xs text-slate-400 mb-1">আজ নগদ দিয়েছেন (৳)</label>
-                                    <input type="number" step="any" min="0" v-model="form.paid_amount" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white tabular-nums focus:outline-none focus:border-amber-500" />
-                                </div>
-                                <p v-if="paymentMode !== 'cash'" class="text-[11px] text-slate-400 mt-1.5">
-                                    বাকি থাকবে: <strong class="text-rose-400 tabular-nums">{{ fmt(Math.max(0, purchaseTotal - (parseFloat(form.paid_amount) || 0))) }}</strong> — এটি ক্যাশ থেকে কাটবে না, মহাজনের বাকিতে যোগ হবে।
-                                </p>
-                            </div>
-
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <!-- Auto-shown only when Due or Partial -->
+                            <div v-if="paymentMode !== 'cash'" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                                 <div>
-                                    <label class="block text-xs font-medium text-slate-300 mb-1.5">মহাজন {{ paymentMode === 'cash' ? '(ঐচ্ছিক)' : '' }}</label>
-                                    <select v-model="form.supplier_id" :required="paymentMode !== 'cash'" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500">
-                                        <option value="">সাধারণ / খুচরা বাজার</option>
+                                    <label class="block text-xs text-slate-300 mb-1">মহাজন</label>
+                                    <select v-model="form.supplier_id" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white">
+                                        <option value="" disabled>মহাজন বাছুন...</option>
                                         <option v-for="s in suppliers" :key="s.id" :value="s.id">{{ s.name }}</option>
                                     </select>
                                 </div>
-                                <div v-if="paymentMode !== 'due'">
-                                    <label class="block text-xs font-medium text-slate-300 mb-1.5">কোন অ্যাকাউন্ট থেকে</label>
-                                    <select v-model="form.payment_account_id" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500">
-                                        <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
-                                    </select>
+                                <div v-if="paymentMode === 'partial'">
+                                    <label class="block text-xs text-slate-300 mb-1">আজ নগদ দিয়েছেন (৳)</label>
+                                    <input type="number" step="any" min="0" v-model="form.paid_amount" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white tabular-nums" />
                                 </div>
                             </div>
-
-                            <label class="flex items-center gap-2.5 p-3 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer text-xs text-slate-200">
-                                <input type="checkbox" v-model="form.is_purchase_and_consume" class="rounded text-amber-500" />
-                                <span><strong>আজই শেষ হয়ে যাবে</strong> (স্টকে ঢুকে সাথে সাথে আজকের খরচে যোগ হবে)</span>
-                            </label>
                         </template>
 
-                        <!-- TAB 2: GENERAL EXPENSE -->
+                        <!-- TAB 2: EXPENSE -->
                         <template v-else-if="activeTab === 'expense'">
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
                                     <label class="block text-xs font-medium text-slate-300 mb-1.5">খরচের ধরন</label>
-                                    <select v-model="form.expense_category" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500">
+                                    <select v-model="form.expense_category" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white">
                                         <option v-for="c in expenseCategories" :key="c.value" :value="c.value">{{ c.label }}</option>
                                     </select>
                                 </div>
                                 <div>
                                     <label class="block text-xs font-medium text-slate-300 mb-1.5">টাকা (৳)</label>
-                                    <input type="number" step="any" min="1" v-model="form.amount" required placeholder="0" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-white tabular-nums focus:outline-none focus:border-amber-500" />
+                                    <input type="number" step="any" min="1" v-model="form.amount" required placeholder="0" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-white tabular-nums" />
                                 </div>
                             </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <div>
-                                    <label class="block text-xs font-medium text-slate-300 mb-1.5">বিবরণ / কাকে দিলেন</label>
-                                    <input type="text" v-model="form.payee" placeholder="যেমন: রিকশা ভাড়া বা বিদ্যুৎ বিল" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-white focus:outline-none focus:border-amber-500" />
-                                </div>
-                                <div>
-                                    <label class="block text-xs font-medium text-slate-300 mb-1.5">কোন অ্যাকাউন্ট থেকে</label>
-                                    <select v-model="form.payment_account_id" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500">
-                                        <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
-                                    </select>
-                                </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-300 mb-1.5">বিবরণ / কাকে দিলেন</label>
+                                <input type="text" v-model="form.payee" placeholder="যেমন: রিকশা ভাড়া বা বিদ্যুৎ বিল" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-white" />
                             </div>
                         </template>
 
-                        <!-- TAB 3: OLD SUPPLIER DUE PAYMENT -->
+                        <!-- TAB 3: OLD DUE PAYMENT -->
                         <template v-else-if="activeTab === 'supplier_payment'">
-                            <div>
-                                <label class="block text-xs font-medium text-slate-300 mb-1.5">মহাজন বাছুন</label>
-                                <select v-model="form.supplier_id" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500">
-                                    <option value="" disabled>মহাজনের নাম নির্বাচন করুন...</option>
-                                    <option v-for="s in suppliers" :key="s.id" :value="s.id">
-                                        {{ s.name }} (বাকি: ৳{{ Number(s.current_balance || 0).toLocaleString('bn-BD') }})
-                                    </option>
-                                </select>
-                                <p v-if="selectedSupplier" class="text-xs text-slate-400 mt-1.5">
-                                    মোট পাওনা বাকি: <strong class="text-rose-400 tabular-nums">{{ fmt(selectedSupplier.current_balance) }}</strong>
-                                </p>
-                            </div>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-300 mb-1.5">মহাজন</label>
+                                    <select v-model="form.supplier_id" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white">
+                                        <option value="" disabled>মহাজন বাছুন...</option>
+                                        <option v-for="s in suppliers" :key="s.id" :value="s.id">{{ s.name }} (বাকি ৳{{ Number(s.current_balance || 0) }})</option>
+                                    </select>
+                                </div>
                                 <div>
                                     <label class="block text-xs font-medium text-slate-300 mb-1.5">কত টাকা দিলেন (৳)</label>
-                                    <input type="number" step="any" min="1" v-model="form.amount" required placeholder="0" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-white tabular-nums focus:outline-none focus:border-amber-500" />
-                                </div>
-                                <div>
-                                    <label class="block text-xs font-medium text-slate-300 mb-1.5">কোন অ্যাকাউন্ট থেকে</label>
-                                    <select v-model="form.payment_account_id" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500">
-                                        <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
-                                    </select>
+                                    <input type="number" step="any" min="1" v-model="form.amount" required placeholder="0" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-white tabular-nums" />
                                 </div>
                             </div>
-                            <p class="text-[11px] text-slate-400 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2">
-                                এটি স্টকে বা আজকের লাভ-লসে যোগ হবে না — শুধু মহাজনের বাকি কমবে এবং ক্যাশ দিলে সেল বের করার লিস্টে যোগ হবে।
-                            </p>
+                            <p v-if="selectedSupplier" class="text-xs text-slate-400">মোট বাকি: <strong class="text-rose-400">{{ fmt(selectedSupplier.current_balance) }}</strong></p>
                         </template>
 
-                        <!-- TAB 4: STAFF PAYMENT -->
+                        <!-- TAB 4: STAFF -->
                         <template v-else-if="activeTab === 'staff'">
                             <div class="grid grid-cols-2 gap-2">
-                                <button type="button" @click="staffMode = 'salary_payment'" :class="['py-2 rounded-xl border text-xs font-semibold transition cursor-pointer', staffMode === 'salary_payment' ? 'bg-slate-800 text-white border-amber-500/60' : 'bg-slate-950 border-slate-800 text-slate-400']">হাজিরা / বেতন প্রদান</button>
-                                <button type="button" @click="staffMode = 'salary_advance'" :class="['py-2 rounded-xl border text-xs font-semibold transition cursor-pointer', staffMode === 'salary_advance' ? 'bg-slate-800 text-white border-amber-500/60' : 'bg-slate-950 border-slate-800 text-slate-400']">অগ্রিম প্রদান</button>
-                            </div>
-                            <div>
-                                <label class="block text-xs font-medium text-slate-300 mb-1.5">স্টাফ বাছুন</label>
-                                <select v-model="form.employee_id" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500">
-                                    <option value="" disabled>স্টাফের নাম নির্বাচন করুন...</option>
-                                    <option v-for="emp in employees" :key="emp.id" :value="emp.id">
-                                        {{ emp.name }} — {{ emp.role }} (পাবে: ৳{{ Number(emp.unpaid_payable || 0).toLocaleString('bn-BD') }})
-                                    </option>
-                                </select>
-                                <p v-if="selectedEmployee" class="text-xs text-slate-400 mt-1.5 flex flex-wrap gap-3">
-                                    <span>এখন পাবে: <strong class="text-emerald-400 tabular-nums">{{ fmt(selectedEmployee.unpaid_payable) }}</strong></span>
-                                    <span v-if="selectedEmployee.outstanding_advance > 0">অগ্রিম নেওয়া: <strong class="text-amber-400 tabular-nums">{{ fmt(selectedEmployee.outstanding_advance) }}</strong></span>
-                                </p>
+                                <button type="button" @click="staffMode = 'salary_payment'" :class="['py-2 rounded-xl border text-xs font-semibold cursor-pointer', staffMode === 'salary_payment' ? 'bg-slate-800 text-white border-amber-500/60' : 'bg-slate-950 border-slate-800 text-slate-400']">হাজিরা / বেতন</button>
+                                <button type="button" @click="staffMode = 'salary_advance'" :class="['py-2 rounded-xl border text-xs font-semibold cursor-pointer', staffMode === 'salary_advance' ? 'bg-slate-800 text-white border-amber-500/60' : 'bg-slate-950 border-slate-800 text-slate-400']">অগ্রিম</button>
                             </div>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
-                                    <label class="block text-xs font-medium text-slate-300 mb-1.5">টাকা (৳)</label>
-                                    <input type="number" step="any" min="1" v-model="form.amount" required placeholder="0" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-white tabular-nums focus:outline-none focus:border-amber-500" />
-                                </div>
-                                <div>
-                                    <label class="block text-xs font-medium text-slate-300 mb-1.5">কোন অ্যাকাউন্ট থেকে</label>
-                                    <select v-model="form.payment_account_id" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500">
-                                        <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
+                                    <label class="block text-xs font-medium text-slate-300 mb-1.5">স্টাফ</label>
+                                    <select v-model="form.employee_id" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white">
+                                        <option value="" disabled>স্টাফ বাছুন...</option>
+                                        <option v-for="emp in employees" :key="emp.id" :value="emp.id">{{ emp.name }} (পাবে ৳{{ Number(emp.unpaid_payable || 0) }})</option>
                                     </select>
                                 </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-300 mb-1.5">টাকা (৳)</label>
+                                    <input type="number" step="any" min="1" v-model="form.amount" required placeholder="0" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-white tabular-nums" />
+                                </div>
                             </div>
-                            <p class="text-[11px] text-slate-400 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2">
-                                টাকা দিলে তার প্রোফাইলের পাওনা থেকে কমবে, তারিখসহ লিস্ট হবে এবং সেল বের করার লিস্টে যোগ হবে।
-                            </p>
+                            <p v-if="selectedEmployee" class="text-xs text-slate-400">এখন পাবে: <strong class="text-emerald-400">{{ fmt(selectedEmployee.unpaid_payable) }}</strong></p>
                         </template>
 
-                        <!-- Notes & Shortcut -->
+                        <!-- Collapsible Optional Fields (Keeps form effortless!) -->
                         <div>
-                            <label class="block text-xs font-medium text-slate-300 mb-1.5">নোট (ঐচ্ছিক)</label>
-                            <input type="text" v-model="form.notes" placeholder="কোনো মন্তব্য থাকলে লিখুন..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500" />
+                            <button type="button" @click="showMoreOptions = !showMoreOptions" class="text-xs text-slate-400 hover:text-white inline-flex items-center gap-1 cursor-pointer">
+                                <span>+ আরও অপশন (অ্যাকাউন্ট, নোট, আজই শেষ)</span>
+                                <ChevronDown class="w-3.5 h-3.5 transition-transform" :class="showMoreOptions ? 'rotate-180' : ''" />
+                            </button>
+                            <div v-if="showMoreOptions" class="mt-3 p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-3 text-xs">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-slate-400 mb-1">অ্যাকাউন্ট (ডিফল্ট ক্যাশ)</label>
+                                        <select v-model="form.payment_account_id" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-2 text-white">
+                                            <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
+                                        </select>
+                                    </div>
+                                    <div v-if="activeTab === 'purchase' && paymentMode === 'cash'">
+                                        <label class="block text-slate-400 mb-1">মহাজন (ঐচ্ছিক)</label>
+                                        <select v-model="form.supplier_id" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-2 text-white">
+                                            <option value="">খুচরা বাজার</option>
+                                            <option v-for="s in suppliers" :key="s.id" :value="s.id">{{ s.name }}</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <input type="text" v-model="form.notes" placeholder="নোট (ঐচ্ছিক)..." class="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-2 text-white" />
+                                <div class="flex flex-wrap gap-4">
+                                    <label v-if="activeTab === 'purchase'" class="inline-flex items-center gap-2 text-slate-200 cursor-pointer">
+                                        <input type="checkbox" v-model="form.is_purchase_and_consume" class="rounded text-amber-500" />
+                                        <span>আজই শেষ হয়ে যাবে</span>
+                                    </label>
+                                    <label class="inline-flex items-center gap-2 text-slate-300 cursor-pointer">
+                                        <input type="checkbox" v-model="form.save_as_template" class="rounded text-amber-500" />
+                                        <span>শর্টকাট সেভ করুন</span>
+                                    </label>
+                                </div>
+                            </div>
                         </div>
 
-                        <label class="inline-flex items-center gap-2 text-xs text-slate-400 cursor-pointer">
-                            <input type="checkbox" v-model="form.save_as_template" class="rounded text-amber-500" />
-                            <span>শর্টকাট হিসেবে সেভ করে রাখুন</span>
-                        </label>
-
-                        <button
-                            type="submit"
-                            :disabled="form.processing"
-                            class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50"
-                        >
-                            <CheckCircle2 class="w-4 h-4" />
-                            <span>{{ form.processing ? 'সেভ হচ্ছে...' : 'এন্ট্রি সেভ করুন' }}</span>
-                        </button>
+                        <!-- 2 Clean Action Buttons: Add to Queue OR Save Now -->
+                        <div class="grid grid-cols-2 gap-2.5 pt-1">
+                            <button
+                                type="button"
+                                @click="addCurrentToQueue"
+                                class="py-3 rounded-xl border border-slate-800 bg-slate-950 hover:bg-slate-800 text-white font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+                            >
+                                <Plus class="w-4 h-4" />
+                                <span>লিস্টে যোগ</span>
+                            </button>
+                            <button
+                                type="submit"
+                                :disabled="form.processing"
+                                class="py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                            >
+                                <CheckCircle2 class="w-4 h-4" />
+                                <span>{{ form.processing ? 'সেভ হচ্ছে...' : 'সেভ করুন' }}</span>
+                            </button>
+                        </div>
                     </form>
                 </div>
 
                 <!-- Right: Today's Two-View List (5 cols) -->
                 <div class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl flex flex-col">
                     <div class="p-4 border-b border-slate-800 grid grid-cols-2 gap-1.5 bg-slate-950/40 rounded-t-2xl">
-                        <button
-                            type="button"
-                            @click="listTab = 'cash_list'"
-                            :class="['py-2 px-2.5 rounded-lg text-xs font-semibold transition cursor-pointer', listTab === 'cash_list' ? 'bg-slate-900 text-white border border-slate-800 shadow-xs' : 'text-slate-400 hover:text-white']"
-                        >
-                            সেল বের করার লিস্ট
-                        </button>
-                        <button
-                            type="button"
-                            @click="listTab = 'four_buckets'"
-                            :class="['py-2 px-2.5 rounded-lg text-xs font-semibold transition cursor-pointer', listTab === 'four_buckets' ? 'bg-slate-900 text-white border border-slate-800 shadow-xs' : 'text-slate-400 hover:text-white']"
-                        >
-                            সব এন্ট্রি (৪ ভাগ)
-                        </button>
+                        <button type="button" @click="listTab = 'cash_list'" :class="['py-2 px-2.5 rounded-lg text-xs font-semibold transition cursor-pointer', listTab === 'cash_list' ? 'bg-slate-900 text-white border border-slate-800' : 'text-slate-400']">সেল বের করার লিস্ট</button>
+                        <button type="button" @click="listTab = 'four_buckets'" :class="['py-2 px-2.5 rounded-lg text-xs font-semibold transition cursor-pointer', listTab === 'four_buckets' ? 'bg-slate-900 text-white border border-slate-800' : 'text-slate-400']">সব এন্ট্রি (৪ ভাগ)</button>
                     </div>
 
-                    <!-- View A: Exact Cash-Drawer Outflows (List 1) -->
                     <div v-if="listTab === 'cash_list'" class="p-4 space-y-3">
                         <div class="flex items-center justify-between text-xs pb-2 border-b border-slate-800">
-                            <span class="text-slate-400">আজ ক্যাশ থেকে মোট বের হয়েছে</span>
+                            <span class="text-slate-400">আজ ক্যাশ থেকে মোট গেছে</span>
                             <span class="text-base font-bold text-white tabular-nums">{{ fmt(cashOutflows.total) }}</span>
                         </div>
-                        <div v-if="cashOutflows.items?.length" class="divide-y divide-slate-800/70 max-h-[460px] overflow-y-auto">
+                        <div v-if="cashOutflows.items?.length" class="divide-y divide-slate-800/70 max-h-[420px] overflow-y-auto">
                             <div v-for="item in cashOutflows.items" :key="item.id" class="py-2.5 flex items-center justify-between gap-3 text-xs">
                                 <span class="text-slate-200 truncate">{{ item.label }}</span>
                                 <span class="font-semibold text-white tabular-nums shrink-0">{{ fmt(item.amount) }}</span>
@@ -568,7 +632,6 @@ const hasAnyEntry = computed(() =>
                         <p v-else class="py-10 text-center text-xs text-slate-400">আজ এখনো ক্যাশ থেকে কোনো টাকা বের হয়নি।</p>
                     </div>
 
-                    <!-- View B: 4 Separated Buckets -->
                     <div v-else class="p-4 space-y-3">
                         <div class="flex flex-wrap gap-1.5 text-[11px]">
                             <button type="button" @click="bucketFilter = 'all'" :class="['px-2.5 py-1 rounded-full border cursor-pointer', bucketFilter === 'all' ? 'bg-slate-800 text-white border-slate-700 font-semibold' : 'border-slate-800 text-slate-400']">সব</button>
@@ -578,64 +641,55 @@ const hasAnyEntry = computed(() =>
                             <button type="button" @click="bucketFilter = 'other'" :class="['px-2.5 py-1 rounded-full border cursor-pointer', bucketFilter === 'other' ? 'bg-slate-800 text-white border-slate-700 font-semibold' : 'border-slate-800 text-slate-400']">খরচ ও স্টাফ ({{ recentExpenses.length + recentSalaryPayments.length + recentAdvances.length }})</button>
                         </div>
 
-                        <div class="space-y-3 max-h-[460px] overflow-y-auto text-xs">
+                        <div class="space-y-2.5 max-h-[420px] overflow-y-auto text-xs">
                             <template v-if="(bucketFilter === 'all' || bucketFilter === 'cash') && cashPurchases.length">
                                 <div class="text-[11px] font-semibold text-emerald-400">১. নগদে কেনা</div>
-                                <div v-for="p in cashPurchases" :key="'cp-' + p.id" class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
-                                    <div class="flex justify-between font-semibold text-white">
-                                        <span class="truncate">{{ p.items?.map(i => `${i.product?.name} (${Number(i.purchase_quantity)} ${i.purchase_unit})`).join(', ') || p.supplier?.name }}</span>
-                                        <span class="tabular-nums shrink-0 ml-2">{{ fmt(p.total_amount) }}</span>
+                                <div v-for="p in cashPurchases" :key="'cp-' + p.id" class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <div class="font-medium text-white truncate">{{ p.items?.map(i => `${i.product?.name} (${Number(i.purchase_quantity)} ${i.purchase_unit})`).join(', ') || p.supplier?.name }}</div>
+                                        <button v-if="p.reversal_status !== 'voided'" type="button" @click="voidPurchase(p)" class="text-[10px] text-rose-400 hover:underline cursor-pointer">বাতিল</button>
+                                        <span v-else class="text-[10px] text-rose-400">বাতিলকৃত</span>
                                     </div>
-                                    <div class="flex justify-between text-[11px] text-slate-400">
-                                        <span>{{ p.is_purchase_and_consume ? 'আজই শেষ' : 'স্টকে যুক্ত' }}</span>
-                                        <button v-if="p.reversal_status !== 'voided'" type="button" @click="voidPurchase(p)" class="text-rose-400 hover:underline cursor-pointer">বাতিল</button>
-                                        <span v-else class="text-rose-400">বাতিলকৃত</span>
-                                    </div>
+                                    <span class="font-semibold text-white tabular-nums shrink-0">{{ fmt(p.total_amount) }}</span>
                                 </div>
                             </template>
 
                             <template v-if="(bucketFilter === 'all' || bucketFilter === 'due') && duePurchases.length">
-                                <div class="text-[11px] font-semibold text-rose-400">২. বাকিতে কেনা / বিল বাকি</div>
-                                <div v-for="p in duePurchases" :key="'dp-' + p.id" class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
-                                    <div class="flex justify-between font-semibold text-white">
-                                        <span class="truncate">{{ p.supplier?.name }} — {{ p.items?.map(i => i.product?.name).join(', ') }}</span>
-                                        <span class="tabular-nums shrink-0 ml-2">{{ fmt(p.total_amount) }}</span>
+                                <div class="text-[11px] font-semibold text-rose-400">২. বাকিতে কেনা</div>
+                                <div v-for="p in duePurchases" :key="'dp-' + p.id" class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <div class="font-medium text-white truncate">{{ p.supplier?.name }} — {{ p.items?.map(i => i.product?.name).join(', ') }}</div>
+                                        <div class="text-[10px] text-slate-400">বাকি {{ fmt(Number(p.total_amount) - Number(p.paid_amount)) }}</div>
                                     </div>
-                                    <div class="flex justify-between text-[11px] text-slate-400">
-                                        <span>নগদ {{ fmt(p.paid_amount) }} • বাকি {{ fmt(Number(p.total_amount) - Number(p.paid_amount)) }}</span>
-                                        <button v-if="p.reversal_status !== 'voided'" type="button" @click="voidPurchase(p)" class="text-rose-400 hover:underline cursor-pointer">বাতিল</button>
-                                        <span v-else class="text-rose-400">বাতিলকৃত</span>
-                                    </div>
+                                    <span class="font-semibold text-white tabular-nums shrink-0">{{ fmt(p.total_amount) }}</span>
                                 </div>
                             </template>
 
                             <template v-if="(bucketFilter === 'all' || bucketFilter === 'old_due') && recentSupplierPayments.length">
-                                <div class="text-[11px] font-semibold text-blue-400">৩. আগের পুরানো বিল শোধ</div>
-                                <div v-for="sp in recentSupplierPayments" :key="'sp-' + sp.id" class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex justify-between">
-                                    <span class="text-white font-medium">{{ sp.supplier?.name }}</span>
+                                <div class="text-[11px] font-semibold text-blue-400">৩. পুরানো বিল শোধ</div>
+                                <div v-for="sp in recentSupplierPayments" :key="'sp-' + sp.id" class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex justify-between">
+                                    <span class="text-white">{{ sp.supplier?.name }}</span>
                                     <span class="font-semibold text-white tabular-nums">{{ fmt(sp.amount) }}</span>
                                 </div>
                             </template>
 
                             <template v-if="(bucketFilter === 'all' || bucketFilter === 'other') && (recentSalaryPayments.length || recentAdvances.length || recentExpenses.length)">
-                                <div class="text-[11px] font-semibold text-slate-400">৪. অন্যান্য খরচ ও স্টাফ</div>
-                                <div v-for="s in recentSalaryPayments" :key="'sal-' + s.id" class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex justify-between">
+                                <div class="text-[11px] font-semibold text-slate-400">৪. খরচ ও স্টাফ</div>
+                                <div v-for="s in recentSalaryPayments" :key="'sal-' + s.id" class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex justify-between">
                                     <span class="text-white">বেতন: {{ s.employee?.name }}</span>
                                     <span class="font-semibold text-white tabular-nums">{{ fmt(s.amount) }}</span>
                                 </div>
-                                <div v-for="a in recentAdvances" :key="'adv-' + a.id" class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex justify-between">
+                                <div v-for="a in recentAdvances" :key="'adv-' + a.id" class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex justify-between">
                                     <span class="text-white">অগ্রিম: {{ a.employee?.name }}</span>
                                     <span class="font-semibold text-white tabular-nums">{{ fmt(a.amount) }}</span>
                                 </div>
-                                <div v-for="e in recentExpenses" :key="'exp-' + e.id" class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
-                                    <div class="flex justify-between font-medium text-white">
-                                        <span>{{ e.payee || e.notes || e.category }}</span>
-                                        <span class="tabular-nums">{{ fmt(e.amount) }}</span>
+                                <div v-for="e in recentExpenses" :key="'exp-' + e.id" class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <div class="text-white truncate">{{ e.payee || e.notes || e.category }}</div>
+                                        <button v-if="e.reversal_status !== 'voided'" type="button" @click="voidExpense(e)" class="text-[10px] text-rose-400 hover:underline cursor-pointer">বাতিল</button>
+                                        <span v-else class="text-[10px] text-rose-400">বাতিলকৃত</span>
                                     </div>
-                                    <div class="flex justify-end text-[11px]">
-                                        <button v-if="e.reversal_status !== 'voided'" type="button" @click="voidExpense(e)" class="text-rose-400 hover:underline cursor-pointer">বাতিল</button>
-                                        <span v-else class="text-rose-400">বাতিলকৃত</span>
-                                    </div>
+                                    <span class="font-semibold text-white tabular-nums shrink-0">{{ fmt(e.amount) }}</span>
                                 </div>
                             </template>
 
@@ -643,10 +697,9 @@ const hasAnyEntry = computed(() =>
                         </div>
                     </div>
 
-                    <!-- Footer Quick Links -->
                     <div class="px-4 py-3 border-t border-slate-800 bg-slate-950/40 rounded-b-2xl flex items-center justify-between text-xs">
                         <Link :href="`/calculator?date=${date}`" class="font-semibold text-amber-400 hover:underline flex items-center gap-1">
-                            লাভ-লস হিসাব <ArrowRight class="w-3.5 h-3.5" />
+                            লাভ-লসে নিন <ArrowRight class="w-3.5 h-3.5" />
                         </Link>
                         <Link :href="`/reports/daily-summary?date=${date}`" class="text-slate-300 hover:text-white flex items-center gap-1">
                             <FileText class="w-3.5 h-3.5" /> রিপোর্ট
@@ -655,5 +708,16 @@ const hasAnyEntry = computed(() =>
                 </div>
             </div>
         </div>
+
+        <!-- Bulk Voice Entry Modal -->
+        <BulkVoiceEntryModal
+            v-model="showBulkVoice"
+            :products="products"
+            :employees="employees"
+            :suppliers="suppliers"
+            :saving="bulkSaving"
+            @add-to-queue="appendVoiceToQueue"
+            @save-now="(rows) => submitBulkRows(rows, false)"
+        />
     </AppLayout>
 </template>

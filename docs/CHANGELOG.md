@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2026-12-18] — Effortless Bulk Voice Entry, 1-Tap List-to-P&L Import & Glassmorphism Polish
+
+**What:**
+1. **Atomic Bulk Entry Endpoint** (`routes/web.php`, `app/Http/Controllers/SmartCostController.php`):
+   - Added `POST /daily-costs/bulk` executing up to 100 mixed entries (`purchase`, `expense`, `salary_payment`, `salary_advance`, `supplier_payment`) inside a single `DB::transaction`, cleanly routing unmatched purchase names as operating expenses.
+2. **Bulk Voice / Text Entry Modal** (`resources/js/Components/Voice/BulkVoiceEntryModal.vue`):
+   - Reuses `useVoiceCostParser` (`bn-BD` / `en-US`) plus paste/type fallback to split continuous speech (commas, `।`, newlines, `এবং`/`আর`/`তারপর`), convert Bengali digits, fuzzy-match products/employees/suppliers, and render editable preview cards before saving (never auto-submits).
+3. **Effortless Entry & Bulk Queue** (`resources/js/Pages/Costs/Index.vue`):
+   - Streamlined the default Purchase form to 3 essential fields (`পণ্য`, `পরিমাণ`, `দর`) + `নগদ / বাকি / আংশিক` pills (tucking optional fields inside `+ আরও অপশন`), added a manual/voice **Bulk Queue**, and wired the prominent `বাল্ক ভয়েস` button.
+4. **1-Tap List 1 → List 2 P&L Import** (`app/Http/Controllers/ProfitCalculatorController.php`, `resources/js/Pages/Calculator/Daily.vue`):
+   - Added unified `importableEntries` covering all active today's purchases (cash/due), operating expenses, old supplier due payments, and staff payouts with smart tags (`সুপারিশকৃত`, `আগের বিল (সাধারণত বাদ)`, `হাজিরা বিল অটো যোগ আছে`).
+   - Replaced the read-only list with interactive side-by-side glass cards (2 tabs on mobile) where tapping any item toggles `+ নিন` / `✓ নেওয়া হয়েছে` directly into List 2, persisting non-expense imports via `extra_items.*.source_key` with zero new migrations.
+5. **Glassmorphism & Soft Ambient Glow** (`resources/css/app.css`):
+   - Added subtle radial-gradient ambient glow meshes, frosted `backdrop-filter: blur` glass surfaces, specular borders, and diffused button/focus glows tailored to all 3 themes (`warm-paper`, `soft-neutral`, `soft-charcoal`), automatically disabled when printing.
+
+---
+
 ## [2026-12-18] — Professional Calm UI Redesign (4 Core Mobile-First Bangla Screens & Two-List Architecture)
 
 **What:**

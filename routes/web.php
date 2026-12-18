@@ -53,6 +53,7 @@ Route::middleware('auth')->group(function () {
         // Smart Daily Cost Entry & Quick Shortcuts
         Route::get('/daily-costs', [SmartCostController::class, 'index'])->name('daily-costs.index');
         Route::post('/daily-costs', [SmartCostController::class, 'store'])->name('daily-costs.store');
+        Route::post('/daily-costs/bulk', [SmartCostController::class, 'storeBulk'])->name('daily-costs.bulk');
         Route::post('/daily-costs/templates/{template}/favorite', [SmartCostController::class, 'toggleFavorite'])->name('daily-costs.template.favorite');
         Route::delete('/daily-costs/templates/{template}', [SmartCostController::class, 'destroyTemplate'])->name('daily-costs.template.destroy');
 
