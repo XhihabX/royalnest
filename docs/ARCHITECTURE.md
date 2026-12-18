@@ -47,12 +47,12 @@ Royal Nest Café & Restaurant is a dedicated financial and inventory management 
 ---
 
 ## 2. Tech Stack & Environment
-- **Backend**: Laravel 12 (PHP 8.3.33, `ext-intl`, `ext-gd` enabled)
-- **Frontend**: Vue 3 (Composition API), Inertia.js, Tailwind CSS v4, Lucide Icons, Canvas camera compression
+- **Backend**: Laravel 13 (PHP 8.3, `ext-intl`, `ext-gd` enabled)
+- **Frontend**: Vue 3 (Composition API), Inertia.js, Tailwind CSS v4 (3-theme calm CSS-variable system: `warm-paper`, `soft-neutral`, `soft-charcoal`), Lucide Icons, Canvas camera compression & HTML5 `<canvas>` Bangla report image export
 - **Localization**: Dedicated bilingual i18n dictionary (`bn.json`, `en.json`) with `useI18n` composable
 - **Database Engine**: MySQL 8.4 (InnoDB transactions with row-level locks, `DECIMAL(12, 4)` inventory precision, `DECIMAL(12, 2)` monetary values)
 - **Timezone & Locale**: BDT (`৳`), `Asia/Dhaka` timezone
-- **Repository & Remote**: `d:\Projects\Saba POS\royal-nest` (standalone git repository, remote: `https://github.com/XhihabX/royalnest.git`, branch `main`)
+- **Repository & Remote**: `D:\Projects\royalnest` (standalone git repository, remote: `https://github.com/XhihabX/royalnest.git`, branch `main`)
 - **Packaging**: Self-contained production release script (`package_production.py`)
 
 ---
@@ -89,7 +89,10 @@ Royal Nest Café & Restaurant is a dedicated financial and inventory management 
    - `account_transactions`: Immutable double-entry ledger tracking deposits, withdrawals, and internal transfers (`transfer_in`, `transfer_out`) with comprehensive reversal and compensating audit trail metadata (`reversal_status`, `reversal_of_id`, `reversed_at`, `reversed_by`, `reversal_reason`, `compensating_transaction_id`). Historical records are never hard-deleted.
 6. **Staff, Attendance & Payroll**:
    - `employees`: Staff records with auto-generated `employee_id`, `name`, `phone`, `alternative_phone`, `nid_number`, `photo_path`, `nid_photo_path`, `role`, `department`, `tags`, `assigned_shift` (`morning`, `evening`, `both`), `salary_type` (`monthly`, `daily`, `hourly`), `agreed_salary`, `held_salary_days`, `held_salary_amount`, `status`, soft-deletes (`deleted_at`).
-   - `employee_attendances`: Shift-aware attendance records (`shift`: `morning`, `evening`, `null`) with unique constraint on `(employee_id, attendance_date, shift)`.
+   - `employee_attendances`: Shift-aware attendance records (`shift`: `morning`, `evening`, `null`) with optional per-day custom wage override (`wage_amount`, `DECIMAL(12,2) NULL`) and unique constraint on `(employee_id, attendance_date, shift)`. Resolved through `EmployeeAttendance::resolveDailyWage()` across P&L, profile, payroll, and smart cost views.
+7. **Daily Cost Presets & Closing Sheets**:
+   - `daily_cost_presets`: Reusable daily fixed-cost items (`name`, `category`, `default_amount`, `is_required_daily`, `is_active`, `sort_order`) driving reminders on the Daily Closing sheet.
+   - `daily_closings`: Per-date closing snapshots (`closing_date` unique, `yesterday_cash`, `closing_cash`, `cash_outflows`, `calculated_cash_sales`, `total_sales`, `selected_expense_ids`, `selected_presets`, `extra_items`, `include_staff_salary`, `include_consumptions`, `total_pnl_cost`, `net_profit`).
    - `employee_advances`: Staff advances issued with balance tracking (`voucher_no`, `amount`, `remaining_balance`, `status`), with reversal tracking.
    - `salary_payments`: Salary disbursals from financial accounts, with reversal tracking.
    - `salary_deductions`: Advance recoveries deducted from monthly salary payouts.
@@ -189,6 +192,7 @@ All routes render Vue 3 components via Inertia.js with Tailwind CSS v4:
 - `/employees`: Staff Directory with Department Tabs, Held Salary Settings & Camera Snapshot (`Employees/Index.vue`)
 - `/employees/{id}/profile`: Detailed Employee Profile, Held Security Deposit, Attendance & Salary (`Employees/Profile.vue`)
 - `/employees/attendance/bulk`: 1-Click Team Attendance Grid (`Employees/BulkAttendance.vue`)
+- `/reports/daily-summary`: Unified Bangla Daily Summary Report (4 separated lists: Cash Purchases, Due Purchases, Old Due Paid, Other Expenses & Staff) with compact HTML5 Canvas JPEG export (`Reports/DailySummary.vue`)
 - `/reports/transactions`: Daily Purchases, Expenses & Cash Outflow Report (`Reports/Transactions.vue`)
 - `/reports/profit-loss`: True Profit & Loss Statement (`Reports/ProfitLoss.vue`)
 - `/audit-logs`: Immutable Activity Log Timeline, Diff Viewer & CSV Export (`AuditLogs/Index.vue`)

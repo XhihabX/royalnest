@@ -89,7 +89,7 @@ const empForm = useForm({
     department: 'kitchen',
     tags: '',
     joining_date: new Date().toISOString().split('T')[0],
-    salary_type: 'monthly',
+    salary_type: 'daily',
     agreed_salary: '',
     assigned_shift: 'morning',
     held_salary_days: 0,
@@ -127,7 +127,7 @@ const openEditModal = (emp) => {
     empForm.department = emp.department || 'kitchen';
     empForm.tags = emp.tags || '';
     empForm.joining_date = emp.joining_date || new Date().toISOString().split('T')[0];
-    empForm.salary_type = emp.salary_type || 'monthly';
+    empForm.salary_type = emp.salary_type || 'daily';
     empForm.agreed_salary = emp.agreed_salary || '';
     empForm.assigned_shift = emp.assigned_shift || 'morning';
     empForm.held_salary_days = emp.held_salary_days || 0;

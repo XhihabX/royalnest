@@ -45,11 +45,14 @@ const form = useForm({
             employee_id: emp.id,
             name: emp.name,
             role: emp.role,
+            salary_type: emp.salary_type || 'daily',
+            agreed_salary: Number(emp.agreed_salary || 0),
             assigned_shift: emp.assigned_shift || 'morning',
             shift: existingAtt?.shift || defaultShift,
             photo_url: emp.photo_url,
             employee_id_code: emp.employee_id || ('EMP-' + emp.id),
             status: existingAtt ? existingAtt.status : 'present',
+            wage_amount: existingAtt && existingAtt.wage_amount !== null && existingAtt.wage_amount !== undefined ? String(existingAtt.wage_amount) : '',
             notes: existingAtt ? (existingAtt.notes || '') : '',
         };
     }),
@@ -90,6 +93,22 @@ const handleVoiceApply = (parsed) => {
         voiceFeedback.value = 'কারো নাম মেলেনি। স্টাফের নাম স্পষ্ট করে আবার বলুন।';
     }
 };
+
+const defaultWageFor = (rec) => {
+    const rate = rec.salary_type === 'monthly' ? (rec.agreed_salary / 30) : rec.agreed_salary;
+    if (rec.status === 'present') return Math.round(rate);
+    if (rec.status === 'half_day') return Math.round(rate * 0.5);
+    return 0;
+};
+
+const totalTodayWage = computed(() => {
+    return form.records.reduce((sum, rec) => {
+        if (rec.wage_amount !== '' && rec.wage_amount !== null && !isNaN(Number(rec.wage_amount))) {
+            return sum + Number(rec.wage_amount);
+        }
+        return sum + defaultWageFor(rec);
+    }, 0);
+});
 
 const markAll = (st) => {
     form.records.forEach(rec => {
@@ -172,9 +191,14 @@ const submitBulk = () => {
                 <span>{{ voiceFeedback }}</span>
             </div>
 
-            <!-- Quick Batch Select -->
+            <!-- Quick Batch Select & Auto P&L Total -->
             <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-                <span class="text-xs font-bold text-slate-300">একসাথে সবাইকে মার্ক করুন:</span>
+                <div class="flex flex-wrap items-center gap-3">
+                    <span class="text-xs font-bold text-slate-300">একসাথে সবাইকে মার্ক করুন:</span>
+                    <span class="text-xs px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-semibold">
+                        আজকের মোট স্টাফ বিল: ৳{{ totalTodayWage.toLocaleString('bn-BD') }}
+                    </span>
+                </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="button" @click="markAll('present')" class="px-3 py-1.5 rounded-xl bg-emerald-950/60 text-emerald-400 hover:bg-emerald-900/60 border border-emerald-800/40 text-xs font-bold transition cursor-pointer">
                         সবাই আছে
@@ -201,6 +225,7 @@ const submitBulk = () => {
                                 <th class="px-4 py-3.5">কাজ / পদবী</th>
                                 <th class="px-4 py-3.5 text-center">শিফট</th>
                                 <th class="px-4 py-3.5 text-center">হাজিরা</th>
+                                <th class="px-4 py-3.5 text-center">আজকের হাজিরা (৳)</th>
                                 <th class="px-5 py-3.5">নোট (মুখে বলুন বা লিখুন)</th>
                             </tr>
                         </thead>
@@ -234,6 +259,17 @@ const submitBulk = () => {
                                         <button type="button" @click="rec.status = 'leave'" :class="['px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer', rec.status === 'leave' ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white']">ছুটি</button>
                                         <button type="button" @click="rec.status = 'absent'" :class="['px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer', rec.status === 'absent' ? 'bg-rose-600 text-white shadow' : 'text-slate-400 hover:text-white']">আসেনি</button>
                                     </div>
+                                </td>
+                                <td class="px-4 py-3.5 text-center">
+                                    <input
+                                        v-model="rec.wage_amount"
+                                        type="number"
+                                        min="0"
+                                        step="10"
+                                        :placeholder="'৳' + defaultWageFor(rec)"
+                                        title="খালি রাখলে অটো হাজিরা ধরবে; কম-বেশি হলে নির্দিষ্ট টাকা লিখুন"
+                                        class="w-24 text-center bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs font-mono text-amber-300 placeholder:text-slate-500 focus:outline-none focus:border-amber-500"
+                                    />
                                 </td>
                                 <td class="px-5 py-3.5">
                                     <div class="flex items-center gap-1.5">

@@ -39,25 +39,41 @@ class CashReconciliationService
 
         $yesterday = Carbon::parse($date)->subDay()->toDateString();
         $yesterdayRec = DailyCashReconciliation::whereDate('reconciliation_date', $yesterday)->first();
-        $yesterdayClosingCash = $yesterdayRec && $yesterdayRec->counted_closing_cash !== null
-            ? (float) $yesterdayRec->counted_closing_cash
-            : ($yesterdayRec ? (float) $yesterdayRec->yesterday_closing_cash : 0.00);
+        if (! $yesterdayRec || $yesterdayRec->counted_closing_cash === null) {
+            $lastClosedRec = DailyCashReconciliation::whereDate('reconciliation_date', '<', $date)
+                ->whereNotNull('counted_closing_cash')
+                ->orderByDesc('reconciliation_date')
+                ->first();
+            $yesterdayClosingCash = $lastClosedRec
+                ? (float) $lastClosedRec->counted_closing_cash
+                : ($yesterdayRec ? (float) $yesterdayRec->yesterday_closing_cash : 0.00);
+        } else {
+            $yesterdayClosingCash = (float) $yesterdayRec->counted_closing_cash;
+        }
 
         $existing = DailyCashReconciliation::whereDate('reconciliation_date', $date)->first();
         $openingCash = $existing ? (float) $existing->opening_cash : $yesterdayClosingCash;
 
-        // Cash Payments (All withdrawals from cash drawer on this date)
+        // Cash Payments (Active withdrawals from cash drawer, excluding reversed/compensating entries)
         $withdrawals = AccountTransaction::where('financial_account_id', $cashAccountId)
             ->whereDate('transaction_date', $date)
             ->where('type', 'withdrawal')
+            ->where(function ($q) {
+                $q->whereNull('reversal_status')
+                    ->orWhereNotIn('reversal_status', ['reversed', 'compensating', 'voided']);
+            })
             ->get();
 
         $todayCashPayments = (float) $withdrawals->sum('amount');
 
-        // Cash Receipts not from Daily Sales (e.g. transfers in, owner capital contribution)
+        // Cash Receipts not from Daily Sales (Active only, excluding reversed/compensating entries)
         $otherReceipts = AccountTransaction::where('financial_account_id', $cashAccountId)
             ->whereDate('transaction_date', $date)
             ->where('type', 'deposit')
+            ->where(function ($q) {
+                $q->whereNull('reversal_status')
+                    ->orWhereNotIn('reversal_status', ['reversed', 'compensating', 'voided']);
+            })
             ->where(function ($q) {
                 $q->whereNull('reference_type')
                     ->orWhere('reference_type', '!=', DailySale::class);
@@ -66,8 +82,12 @@ class CashReconciliationService
 
         $otherCashReceipts = (float) $otherReceipts->sum('amount');
 
-        // Recorded sales from DailySale module
-        $dailySale = DailySale::whereDate('sales_date', $date)->first();
+        // Recorded active sales from DailySale module (excluding voided entries)
+        $dailySale = DailySale::whereDate('sales_date', $date)
+            ->where(function ($q) {
+                $q->whereNull('reversal_status')->orWhere('reversal_status', '!=', 'voided');
+            })
+            ->first();
         $recordedCashSales = $dailySale ? (float) $dailySale->cash_sales : 0.00;
         $recordedNonCashSales = $dailySale ? (float) ($dailySale->bkash_sales + $dailySale->nagad_sales + $dailySale->card_bank_sales + $dailySale->other_sales) : 0.00;
 
@@ -133,7 +153,11 @@ class CashReconciliationService
         $nonCashSales = round((float) ($data['recorded_non_cash_sales'] ?? 0), 2);
         $estimatedTotal = round($estimatedCash + $nonCashSales, 2);
 
-        $dailySale = DailySale::whereDate('sales_date', $date)->first();
+        $dailySale = DailySale::whereDate('sales_date', $date)
+            ->where(function ($q) {
+                $q->whereNull('reversal_status')->orWhere('reversal_status', '!=', 'voided');
+            })
+            ->first();
         $actualCash = $dailySale ? (float) $dailySale->cash_sales : 0.00;
         $difference = round($estimatedCash - $actualCash, 2);
 

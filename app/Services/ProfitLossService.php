@@ -74,15 +74,11 @@ class ProfitLossService
             if ($emp->salary_type === 'monthly') {
                 $salaryCost += ((float) $emp->agreed_salary / $daysInMonth);
             } else {
-                // Daily: check if present or marked attendance
-                $attended = EmployeeAttendance::where('employee_id', $emp->id)
+                // Daily: evaluate all attendance rows for the date (honors custom wage_amount overrides)
+                $dayRecords = EmployeeAttendance::where('employee_id', $emp->id)
                     ->whereDate('attendance_date', $date)
-                    ->whereIn('status', ['present', 'half_day'])
-                    ->first();
-                if ($attended) {
-                    $multiplier = $attended->status === 'half_day' ? 0.5 : 1.0;
-                    $salaryCost += ((float) $emp->agreed_salary * $multiplier);
-                }
+                    ->get();
+                $salaryCost += EmployeeAttendance::resolveDailyWage($dayRecords, (float) $emp->agreed_salary);
             }
         }
         $salaryCost = round($salaryCost, 2);
@@ -157,14 +153,10 @@ class ProfitLossService
                 if ($emp->salary_type === 'monthly') {
                     $totalSalaryCost += ((float) $emp->agreed_salary / $daysInMonth);
                 } else {
-                    $attended = EmployeeAttendance::where('employee_id', $emp->id)
+                    $dayRecords = EmployeeAttendance::where('employee_id', $emp->id)
                         ->whereDate('attendance_date', $dateStr)
-                        ->whereIn('status', ['present', 'half_day'])
-                        ->first();
-                    if ($attended) {
-                        $multiplier = $attended->status === 'half_day' ? 0.5 : 1.0;
-                        $totalSalaryCost += ((float) $emp->agreed_salary * $multiplier);
-                    }
+                        ->get();
+                    $totalSalaryCost += EmployeeAttendance::resolveDailyWage($dayRecords, (float) $emp->agreed_salary);
                 }
             }
         }

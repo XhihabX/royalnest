@@ -68,6 +68,18 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    recentSalaryPayments: {
+        type: Array,
+        default: () => [],
+    },
+    recentAdvances: {
+        type: Array,
+        default: () => [],
+    },
+    recentSupplierPayments: {
+        type: Array,
+        default: () => [],
+    },
     dailySummary: {
         type: Object,
         default: () => ({}),
@@ -95,6 +107,8 @@ const {
 
 const searchShortcut = ref(props.filters?.search || '');
 const activeTab = ref('purchase'); // purchase, consumption, expense, salary_payment, salary_advance, supplier_payment, other
+const paymentMode = ref('cash'); // cash, due, partial
+const recentFilter = ref('all'); // all, cash_purchase, due_purchase, old_due, expense_staff
 const voicePreview = ref(null);
 const showVoiceBox = ref(false);
 
@@ -138,14 +152,41 @@ const computedTotal = computed(() => {
     return Number((parseFloat(form.amount) || 0).toFixed(2));
 });
 
-// Auto-sync computed total to paid_amount by default
+// Auto-sync computed total to paid_amount based on selected paymentMode
 watch(computedTotal, (newTotal) => {
     if (form.transaction_type === 'purchase') {
-        form.paid_amount = newTotal;
+        if (paymentMode.value === 'cash') {
+            form.paid_amount = newTotal;
+        } else if (paymentMode.value === 'due') {
+            form.paid_amount = 0;
+        }
     } else {
         form.amount = newTotal;
     }
 });
+
+const setPaymentMode = (mode) => {
+    paymentMode.value = mode;
+    if (mode === 'cash') {
+        form.paid_amount = computedTotal.value;
+    } else if (mode === 'due') {
+        form.paid_amount = 0;
+    }
+};
+
+const cashPurchasesList = computed(() =>
+    (props.recentPurchases || []).filter(p => Number(p.paid_amount || 0) >= Number(p.total_amount || 0) && Number(p.total_amount || 0) > 0)
+);
+const duePurchasesList = computed(() =>
+    (props.recentPurchases || []).filter(p => Number(p.paid_amount || 0) < Number(p.total_amount || 0))
+);
+const hasAnyRecent = computed(() =>
+    (props.recentPurchases?.length || 0) +
+    (props.recentExpenses?.length || 0) +
+    (props.recentSalaryPayments?.length || 0) +
+    (props.recentAdvances?.length || 0) +
+    (props.recentSupplierPayments?.length || 0) > 0
+);
 
 // Voice Input: when transcript finishes, parse speech into form fields
 watch(transcript, (newText) => {
@@ -822,15 +863,39 @@ const toggleFav = (tplId) => {
 
                         <!-- Immediate Cash Paid vs Credit for Purchase -->
                         <div v-if="form.transaction_type === 'purchase'">
-                            <label class="block text-slate-300 font-medium mb-1">Immediate Cash Paid (৳)</label>
+                            <label class="block text-slate-300 font-medium mb-1">পেমেন্টের ধরন (নগদ / বাকি)</label>
+                            <div class="grid grid-cols-3 gap-1.5 mb-2">
+                                <button
+                                    type="button"
+                                    @click="setPaymentMode('cash')"
+                                    :class="['py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer', paymentMode === 'cash' ? 'bg-emerald-600 text-white border-emerald-500' : 'bg-slate-950 border-slate-800 text-slate-300']"
+                                >
+                                    নগদ
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="setPaymentMode('due')"
+                                    :class="['py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer', paymentMode === 'due' ? 'bg-rose-600 text-white border-rose-500' : 'bg-slate-950 border-slate-800 text-slate-300']"
+                                >
+                                    বাকি
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="setPaymentMode('partial')"
+                                    :class="['py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer', paymentMode === 'partial' ? 'bg-amber-600 text-white border-amber-500' : 'bg-slate-950 border-slate-800 text-slate-300']"
+                                >
+                                    আংশিক
+                                </button>
+                            </div>
                             <input 
                                 type="number" 
                                 step="any" 
-                                v-model="form.paid_amount" 
+                                v-model="form.paid_amount"
+                                :readonly="paymentMode === 'cash' || paymentMode === 'due'"
                                 class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white font-mono focus:border-amber-500 focus:outline-none"
                             />
                             <span class="text-[10px] text-slate-400 mt-1 block">
-                                Remaining ৳{{ Math.max(0, computedTotal - (parseFloat(form.paid_amount) || 0)).toFixed(2) }} recorded as supplier payable due.
+                                বাকি থাকবে: ৳{{ Math.max(0, computedTotal - (parseFloat(form.paid_amount) || 0)).toFixed(2) }} (সাপ্লায়ার অ্যাকাউন্টে যোগ হবে, ক্যাশ থেকে কাটবে না)
                             </span>
                         </div>
 
@@ -881,67 +946,115 @@ const toggleFav = (tplId) => {
                 </form>
             </div>
 
-            <!-- Right 1 Col: Recent Entries Stream for Today -->
+            <!-- Right 1 Col: 4 Separate Lists for Today -->
             <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col h-full">
-                <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-800">
+                <div class="flex items-center justify-between mb-3 pb-3 border-b border-slate-800">
                     <div class="flex items-center gap-2">
                         <Clock class="w-4 h-4 text-amber-400" />
-                        <h3 class="text-xs font-bold text-white uppercase tracking-wider">Recorded Today</h3>
+                        <h3 class="text-xs font-bold text-white uppercase tracking-wider">আজকের রেকর্ড</h3>
                     </div>
                     <span class="text-[11px] text-slate-400 font-mono">{{ selectedDate }}</span>
                 </div>
 
+                <!-- 4 Separate Bucket Filter Pills -->
+                <div class="flex flex-wrap gap-1 mb-3 text-[10px]">
+                    <button type="button" @click="recentFilter = 'all'" :class="['px-2 py-1 rounded-lg font-semibold border cursor-pointer', recentFilter === 'all' ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-slate-950 border-slate-800 text-slate-300']">সব</button>
+                    <button type="button" @click="recentFilter = 'cash_purchase'" :class="['px-2 py-1 rounded-lg font-semibold border cursor-pointer', recentFilter === 'cash_purchase' ? 'bg-emerald-600 text-white border-emerald-500' : 'bg-slate-950 border-slate-800 text-slate-300']">নগদ ({{ cashPurchasesList.length }})</button>
+                    <button type="button" @click="recentFilter = 'due_purchase'" :class="['px-2 py-1 rounded-lg font-semibold border cursor-pointer', recentFilter === 'due_purchase' ? 'bg-rose-600 text-white border-rose-500' : 'bg-slate-950 border-slate-800 text-slate-300']">বাকি ({{ duePurchasesList.length }})</button>
+                    <button type="button" @click="recentFilter = 'old_due'" :class="['px-2 py-1 rounded-lg font-semibold border cursor-pointer', recentFilter === 'old_due' ? 'bg-blue-600 text-white border-blue-500' : 'bg-slate-950 border-slate-800 text-slate-300']">বিল শোধ ({{ recentSupplierPayments.length }})</button>
+                    <button type="button" @click="recentFilter = 'expense_staff'" :class="['px-2 py-1 rounded-lg font-semibold border cursor-pointer', recentFilter === 'expense_staff' ? 'bg-indigo-600 text-white border-indigo-500' : 'bg-slate-950 border-slate-800 text-slate-300']">খরচ ও স্টাফ ({{ recentExpenses.length + recentSalaryPayments.length + recentAdvances.length }})</button>
+                </div>
+
                 <div class="space-y-3 overflow-y-auto max-h-[580px] pr-1 flex-1">
-                    <!-- Purchases -->
-                    <div v-for="p in recentPurchases" :key="'p-' + p.id" class="p-3 bg-slate-950 border border-slate-800/80 rounded-xl text-xs">
-                        <div class="flex items-center justify-between font-bold text-white mb-1">
-                            <span>{{ p.supplier?.name || 'Stock Purchase' }}</span>
-                            <span class="text-amber-400 font-mono">৳{{ p.total_amount }}</span>
-                        </div>
-                        <div class="text-[11px] text-slate-400">
-                            <span v-for="it in p.items" :key="it.id">
-                                {{ it.product?.name }} ({{ Number(it.purchase_quantity).toFixed(1) }} {{ it.purchase_unit }})
-                            </span>
-                        </div>
-                        <div class="flex items-center justify-between mt-2 pt-1 border-t border-slate-900 text-[10px] text-slate-500">
-                            <span>Paid: ৳{{ p.paid_amount }}</span>
-                            <div class="flex items-center gap-2">
-                                <span v-if="p.is_purchase_and_consume" class="text-amber-400">Direct Consumed</span>
-                                <button
-                                    v-if="p.reversal_status !== 'voided'"
-                                    type="button"
-                                    @click="handleVoidPurchase(p)"
-                                    class="text-rose-400 hover:text-rose-300 font-bold underline"
-                                >
-                                    বাতিল (Void)
-                                </button>
-                                <span v-else class="text-rose-500 font-bold uppercase">বাতিলকৃত (Voided)</span>
+                    <!-- 1. Cash Purchases -->
+                    <template v-if="(recentFilter === 'all' || recentFilter === 'cash_purchase') && cashPurchasesList.length">
+                        <div class="text-[10px] font-bold text-emerald-400 uppercase tracking-wider pt-1">১. নগদে কেনা</div>
+                        <div v-for="p in cashPurchasesList" :key="'cp-' + p.id" class="p-3 bg-slate-950 border border-slate-800/80 rounded-xl text-xs">
+                            <div class="flex items-center justify-between font-bold text-white mb-1">
+                                <span>{{ p.supplier?.name || 'নগদ বাজার' }}</span>
+                                <span class="text-emerald-400 font-mono">৳{{ p.total_amount }}</span>
+                            </div>
+                            <div class="text-[11px] text-slate-400">
+                                <span v-for="it in p.items" :key="it.id">
+                                    {{ it.product?.name }} ({{ Number(it.purchase_quantity).toFixed(1) }} {{ it.purchase_unit }})
+                                </span>
+                            </div>
+                            <div class="flex items-center justify-between mt-2 pt-1 border-t border-slate-800/60 text-[10px] text-slate-400">
+                                <span class="text-emerald-400 font-semibold">নগদ পরিশোধ: ৳{{ p.paid_amount }}</span>
+                                <div class="flex items-center gap-2">
+                                    <span v-if="p.is_purchase_and_consume" class="text-amber-400">আজই শেষ</span>
+                                    <button v-if="p.reversal_status !== 'voided'" type="button" @click="handleVoidPurchase(p)" class="text-rose-400 hover:text-rose-300 font-bold underline cursor-pointer">বাতিল</button>
+                                    <span v-else class="text-rose-400 font-bold">বাতিলকৃত</span>
+                                </div>
                             </div>
                         </div>
-                    </div>
+                    </template>
 
-                    <!-- Expenses -->
-                    <div v-for="e in recentExpenses" :key="'e-' + e.id" class="p-3 bg-slate-950 border border-slate-800/80 rounded-xl text-xs">
-                        <div class="flex items-center justify-between font-bold text-white mb-1">
-                            <span class="capitalize">{{ e.category }} Expense</span>
-                            <span class="text-slate-300 font-mono">৳{{ e.amount }}</span>
+                    <!-- 2. Credit / Due Purchases -->
+                    <template v-if="(recentFilter === 'all' || recentFilter === 'due_purchase') && duePurchasesList.length">
+                        <div class="text-[10px] font-bold text-rose-400 uppercase tracking-wider pt-1">২. বাকিতে কেনা / বিল বাকি</div>
+                        <div v-for="p in duePurchasesList" :key="'dp-' + p.id" class="p-3 bg-slate-950 border border-rose-500/20 rounded-xl text-xs">
+                            <div class="flex items-center justify-between font-bold text-white mb-1">
+                                <span>{{ p.supplier?.name || 'বাকি বাজার' }}</span>
+                                <span class="text-rose-400 font-mono">৳{{ p.total_amount }}</span>
+                            </div>
+                            <div class="text-[11px] text-slate-400">
+                                <span v-for="it in p.items" :key="it.id">
+                                    {{ it.product?.name }} ({{ Number(it.purchase_quantity).toFixed(1) }} {{ it.purchase_unit }})
+                                </span>
+                            </div>
+                            <div class="flex items-center justify-between mt-2 pt-1 border-t border-slate-800/60 text-[10px] text-slate-400">
+                                <span>নগদ: ৳{{ p.paid_amount }} • <strong class="text-rose-400">বাকি: ৳{{ (Number(p.total_amount) - Number(p.paid_amount)).toFixed(0) }}</strong></span>
+                                <button v-if="p.reversal_status !== 'voided'" type="button" @click="handleVoidPurchase(p)" class="text-rose-400 hover:text-rose-300 font-bold underline cursor-pointer">বাতিল</button>
+                                <span v-else class="text-rose-400 font-bold">বাতিলকৃত</span>
+                            </div>
                         </div>
-                        <p class="text-[11px] text-slate-400">{{ e.payee || e.notes || 'Operating expense' }}</p>
-                        <div class="flex items-center justify-end mt-2 pt-1 border-t border-slate-900 text-[10px]">
-                            <button
-                                v-if="e.reversal_status !== 'voided'"
-                                type="button"
-                                @click="handleVoidExpense(e)"
-                                class="text-rose-400 hover:text-rose-300 font-bold underline"
-                            >
-                                বাতিল (Void)
-                            </button>
-                            <span v-else class="text-rose-500 font-bold uppercase">বাতিলকৃত (Voided)</span>
-                        </div>
-                    </div>
+                    </template>
 
-                    <div v-if="!recentPurchases?.length && !recentExpenses?.length" class="text-center py-8 text-xs text-slate-500 italic">
-                        No transactions recorded for this date yet.
+                    <!-- 3. Old Supplier Due Paid -->
+                    <template v-if="(recentFilter === 'all' || recentFilter === 'old_due') && recentSupplierPayments.length">
+                        <div class="text-[10px] font-bold text-blue-400 uppercase tracking-wider pt-1">৩. আগের পুরানো বিল শোধ</div>
+                        <div v-for="sp in recentSupplierPayments" :key="'sp-' + sp.id" class="p-3 bg-slate-950 border border-slate-800/80 rounded-xl text-xs">
+                            <div class="flex items-center justify-between font-bold text-white mb-0.5">
+                                <span>{{ sp.supplier?.name || 'মহাজন' }}</span>
+                                <span class="text-blue-400 font-mono">৳{{ sp.amount }}</span>
+                            </div>
+                            <p class="text-[10px] text-slate-400">{{ sp.account?.name || 'ক্যাশ' }} • {{ sp.notes || 'পুরানো বাকি শোধ' }}</p>
+                        </div>
+                    </template>
+
+                    <!-- 4. Other Expenses & Staff Payouts -->
+                    <template v-if="(recentFilter === 'all' || recentFilter === 'expense_staff') && (recentExpenses.length || recentSalaryPayments.length || recentAdvances.length)">
+                        <div class="text-[10px] font-bold text-amber-400 uppercase tracking-wider pt-1">৪. অন্যান্য খরচ ও স্টাফ</div>
+                        <div v-for="sal in recentSalaryPayments" :key="'sal-' + sal.id" class="p-3 bg-slate-950 border border-slate-800/80 rounded-xl text-xs">
+                            <div class="flex items-center justify-between font-bold text-white mb-0.5">
+                                <span>স্টাফ বেতন: {{ sal.employee?.name || 'স্টাফ' }}</span>
+                                <span class="text-amber-400 font-mono">৳{{ sal.amount }}</span>
+                            </div>
+                            <p class="text-[10px] text-slate-400">{{ sal.account?.name || 'ক্যাশ' }} • {{ sal.reversal_status === 'voided' ? 'বাতিলকৃত' : (sal.notes || 'বেতন/হাজিরা প্রদান') }}</p>
+                        </div>
+                        <div v-for="adv in recentAdvances" :key="'adv-' + adv.id" class="p-3 bg-slate-950 border border-slate-800/80 rounded-xl text-xs">
+                            <div class="flex items-center justify-between font-bold text-white mb-0.5">
+                                <span>স্টাফ অগ্রিম: {{ adv.employee?.name || 'স্টাফ' }}</span>
+                                <span class="text-amber-400 font-mono">৳{{ adv.amount }}</span>
+                            </div>
+                            <p class="text-[10px] text-slate-400">{{ adv.account?.name || 'ক্যাশ' }} • {{ adv.reason || 'অগ্রিম প্রদান' }}</p>
+                        </div>
+                        <div v-for="e in recentExpenses" :key="'e-' + e.id" class="p-3 bg-slate-950 border border-slate-800/80 rounded-xl text-xs">
+                            <div class="flex items-center justify-between font-bold text-white mb-1">
+                                <span class="capitalize">{{ e.category }} খরচ</span>
+                                <span class="text-slate-300 font-mono">৳{{ e.amount }}</span>
+                            </div>
+                            <p class="text-[11px] text-slate-400">{{ e.payee || e.notes || 'দোকান খরচ' }}</p>
+                            <div class="flex items-center justify-end mt-2 pt-1 border-t border-slate-800/60 text-[10px]">
+                                <button v-if="e.reversal_status !== 'voided'" type="button" @click="handleVoidExpense(e)" class="text-rose-400 hover:text-rose-300 font-bold underline cursor-pointer">বাতিল</button>
+                                <span v-else class="text-rose-400 font-bold">বাতিলকৃত</span>
+                            </div>
+                        </div>
+                    </template>
+
+                    <div v-if="!hasAnyRecent" class="text-center py-8 text-xs text-slate-400 italic">
+                        এই তারিখে এখনো কোনো এন্ট্রি হয়নি।
                     </div>
                 </div>
             </div>

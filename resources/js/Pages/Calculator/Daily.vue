@@ -1,6 +1,6 @@
 <script setup>
-import { ref, computed } from 'vue';
-import { useForm, router, Head } from '@inertiajs/vue3';
+import { ref, computed, watch } from 'vue';
+import { useForm, router, Head, Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { 
     Calculator, 
@@ -19,7 +19,8 @@ import {
     AlertCircle,
     ArrowRight,
     Layers,
-    Boxes
+    Boxes,
+    FileText
 } from 'lucide-vue-next';
 import { useI18n } from '@/Composables/useI18n';
 import VoiceInputButton from '@/Components/Voice/VoiceInputButton.vue';
@@ -36,6 +37,9 @@ const props = defineProps({
     consumablesAllocated: Number,
     wastageCost: Number,
     accounts: Array,
+    cashContext: { type: Object, default: () => ({ yesterday_cash: 0, opening_cash: 0, today_cash_outflows: 0, counted_closing_cash: null }) },
+    presets: { type: Array, default: () => [] },
+    closing: { type: Object, default: null },
 });
 
 const { t } = useI18n();
@@ -43,10 +47,110 @@ const { t } = useI18n();
 const selectedDate = ref(props.date);
 const productSearch = ref('');
 
-// Dynamic material usage items for today
+// Dynamic material usage items for today (supports 'used' or 'remaining' entry mode)
 const usageItems = ref([
-    { product_id: '', quantity_used: '', unit_cost: 0, unit: '', name: '', available_stock: 0 }
+    { product_id: '', mode: 'used', remaining_stock: '', quantity_used: '', unit_cost: 0, unit: '', name: '', available_stock: 0 }
 ]);
+
+// Cash Closing -> Auto Cash Sales helper
+const yesterdayCash = ref(
+    props.closing ? Number(props.closing.yesterday_cash || 0) : Number(props.cashContext?.yesterday_cash || 0)
+);
+const countedClosingCash = ref(
+    props.closing && props.closing.closing_cash !== null
+        ? String(props.closing.closing_cash)
+        : (props.cashContext?.counted_closing_cash !== null && props.cashContext?.counted_closing_cash !== undefined
+            ? String(props.cashContext.counted_closing_cash)
+            : '')
+);
+const todayCashOutflows = computed(() => Number(props.cashContext?.today_cash_outflows || 0));
+const estimatedCashSalesFromDrawer = computed(() => {
+    if (countedClosingCash.value === '' || countedClosingCash.value === null) return null;
+    const closingVal = parseFloat(countedClosingCash.value) || 0;
+    return Number((closingVal + todayCashOutflows.value - (parseFloat(yesterdayCash.value) || 0)).toFixed(2));
+});
+const applyEstimatedCashSales = () => {
+    if (estimatedCashSalesFromDrawer.value !== null && estimatedCashSalesFromDrawer.value >= 0) {
+        sales.value.cash_sales = estimatedCashSalesFromDrawer.value;
+    }
+};
+
+// Daily Closing Sheet: Selectable Expenses, Presets & Extra Items
+const includeStaffSalary = ref(props.closing ? Boolean(props.closing.include_staff_salary) : true);
+const includeConsumptions = ref(props.closing ? Boolean(props.closing.include_consumptions) : true);
+
+const selectedExpenseIds = ref(
+    props.closing && Array.isArray(props.closing.selected_expense_ids)
+        ? [...props.closing.selected_expense_ids]
+        : (props.operatingExpenses || []).map(e => e.id)
+);
+
+const savedPresetMap = new Map(
+    (props.closing?.selected_presets || []).map(p => [p.id, Number(p.amount)])
+);
+const presetStates = ref(
+    (props.presets || []).map(p => ({
+        id: p.id,
+        name: p.name,
+        is_required_daily: Boolean(p.is_required_daily),
+        checked: props.closing ? savedPresetMap.has(p.id) : false,
+        amount: savedPresetMap.has(p.id) ? savedPresetMap.get(p.id) : Number(p.default_amount || 0),
+    }))
+);
+const missingRequiredPresets = computed(() =>
+    presetStates.value.filter(p => p.is_required_daily && !p.checked)
+);
+
+watch(() => props.presets, (newPresets) => {
+    const existingById = new Map(presetStates.value.map(p => [p.id, p]));
+    presetStates.value = (newPresets || []).map(p => {
+        const prev = existingById.get(p.id);
+        return prev ? { ...prev, name: p.name, is_required_daily: Boolean(p.is_required_daily) } : {
+            id: p.id,
+            name: p.name,
+            is_required_daily: Boolean(p.is_required_daily),
+            checked: false,
+            amount: Number(p.default_amount || 0),
+        };
+    });
+}, { deep: true });
+
+const newPresetName = ref('');
+const newPresetAmount = ref('');
+const newPresetRequired = ref(true);
+const addPreset = () => {
+    if (!newPresetName.value.trim()) return;
+    router.post('/calculator/presets', {
+        name: newPresetName.value.trim(),
+        default_amount: parseFloat(newPresetAmount.value) || 0,
+        is_required_daily: newPresetRequired.value,
+    }, {
+        preserveScroll: true,
+        onSuccess: () => {
+            newPresetName.value = '';
+            newPresetAmount.value = '';
+            router.reload({ only: ['presets'] });
+        },
+    });
+};
+const removePreset = (presetId) => {
+    router.delete(`/calculator/presets/${presetId}`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            presetStates.value = presetStates.value.filter(p => p.id !== presetId);
+        },
+    });
+};
+
+const extraItems = ref(
+    Array.isArray(props.closing?.extra_items)
+        ? props.closing.extra_items.map(x => ({ name: x.name, amount: x.amount }))
+        : []
+);
+const addExtraItem = () => extraItems.value.push({ name: '', amount: '' });
+const removeExtraItem = (idx) => extraItems.value.splice(idx, 1);
+
+const savingClosing = ref(false);
 
 // Sales form
 const sales = ref({
@@ -89,9 +193,25 @@ const onSelectProduct = (index) => {
     }
 };
 
+const onRemainingChange = (item) => {
+    if (item.mode === 'remaining' && item.remaining_stock !== '') {
+        const rem = parseFloat(item.remaining_stock) || 0;
+        item.quantity_used = Number(Math.max(0, (parseFloat(item.available_stock) || 0) - rem).toFixed(4));
+    }
+};
+
+const setRowMode = (item, mode) => {
+    item.mode = mode;
+    if (mode === 'remaining') {
+        onRemainingChange(item);
+    }
+};
+
 const addItemRow = () => {
     usageItems.value.push({
         product_id: '',
+        mode: 'used',
+        remaining_stock: '',
         quantity_used: '',
         unit_cost: 0,
         unit: '',
@@ -104,7 +224,7 @@ const removeItemRow = (index) => {
     if (usageItems.value.length > 1) {
         usageItems.value.splice(index, 1);
     } else {
-        usageItems.value[0] = { product_id: '', quantity_used: '', unit_cost: 0, unit: '', name: '', available_stock: 0 };
+        usageItems.value[0] = { product_id: '', mode: 'used', remaining_stock: '', quantity_used: '', unit_cost: 0, unit: '', name: '', available_stock: 0 };
     }
 };
 
@@ -129,20 +249,78 @@ const computedNewUsageCost = computed(() => {
 });
 
 const totalMaterialCostToday = computed(() => {
+    if (!includeConsumptions.value) return 0;
     return Number((computedNewUsageCost.value + (props.alreadyConsumedTotal || 0) + (props.consumablesAllocated || 0)).toFixed(2));
 });
+
+const selectedExpensesTotal = computed(() => {
+    const idSet = new Set(selectedExpenseIds.value);
+    return Number(
+        (props.operatingExpenses || [])
+            .filter(e => idSet.has(e.id))
+            .reduce((sum, e) => sum + Number(e.amount || 0), 0)
+            .toFixed(2)
+    );
+});
+
+const selectedPresetsTotal = computed(() =>
+    Number(
+        presetStates.value
+            .filter(p => p.checked)
+            .reduce((sum, p) => sum + (parseFloat(p.amount) || 0), 0)
+            .toFixed(2)
+    )
+);
+
+const extraItemsTotal = computed(() =>
+    Number(
+        extraItems.value
+            .filter(x => x.name && x.name.trim())
+            .reduce((sum, x) => sum + (parseFloat(x.amount) || 0), 0)
+            .toFixed(2)
+    )
+);
 
 const grossProfit = computed(() => {
     return Number((computedSalesTotal.value - totalMaterialCostToday.value).toFixed(2));
 });
 
 const totalOperatingExpenses = computed(() => {
-    return Number(((props.operatingExpensesTotal || 0) + (props.staffSalaryCost || 0) + (props.wastageCost || 0)).toFixed(2));
+    const staff = includeStaffSalary.value ? Number(props.staffSalaryCost || 0) : 0;
+    return Number((selectedExpensesTotal.value + staff + Number(props.wastageCost || 0) + selectedPresetsTotal.value + extraItemsTotal.value).toFixed(2));
 });
 
 const netProfit = computed(() => {
     return Number((grossProfit.value - totalOperatingExpenses.value).toFixed(2));
 });
+
+const saveClosingSheet = () => {
+    savingClosing.value = true;
+    router.post('/calculator/closing', {
+        closing_date: selectedDate.value,
+        yesterday_cash: parseFloat(yesterdayCash.value) || 0,
+        closing_cash: countedClosingCash.value === '' ? null : (parseFloat(countedClosingCash.value) || 0),
+        cash_outflows: todayCashOutflows.value,
+        total_sales: computedSalesTotal.value,
+        selected_expense_ids: selectedExpenseIds.value,
+        selected_presets: presetStates.value
+            .filter(p => p.checked)
+            .map(p => ({ id: p.id, name: p.name, amount: parseFloat(p.amount) || 0 })),
+        extra_items: extraItems.value
+            .filter(x => x.name && x.name.trim())
+            .map(x => ({ name: x.name.trim(), amount: parseFloat(x.amount) || 0 })),
+        include_staff_salary: includeStaffSalary.value,
+        include_consumptions: includeConsumptions.value,
+        total_pnl_cost: Number((totalMaterialCostToday.value + totalOperatingExpenses.value).toFixed(2)),
+        net_profit: netProfit.value,
+        notes: notes.value,
+    }, {
+        preserveScroll: true,
+        onFinish: () => {
+            savingClosing.value = false;
+        },
+    });
+};
 
 const profitMargin = computed(() => {
     if (computedSalesTotal.value <= 0) return 0;
@@ -377,6 +555,35 @@ const submit = () => {
                     </span>
                 </div>
 
+                <!-- Cash Drawer Auto Sales Helper -->
+                <div class="mb-4 p-3 rounded-xl bg-slate-950 border border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs items-end">
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">গতকালকের ক্যাশ (৳)</label>
+                        <input type="number" step="1" v-model="yesterdayCash" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-white font-mono focus:outline-none focus:border-amber-500" />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">আজকের ক্যাশ খরচ</label>
+                        <div class="px-2.5 py-1.5 rounded-lg bg-slate-900/60 border border-slate-800 text-slate-200 font-mono">৳{{ todayCashOutflows.toLocaleString() }}</div>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">বর্তমান নগদ (৳)</label>
+                        <input type="number" step="1" v-model="countedClosingCash" placeholder="ড্রয়ার গুনে লিখুন" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-white font-mono focus:outline-none focus:border-amber-500" />
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <span class="text-[10px] text-slate-400">
+                            অটো নগদ সেল: <strong class="text-emerald-400 font-mono">{{ estimatedCashSalesFromDrawer !== null ? '৳' + estimatedCashSalesFromDrawer.toLocaleString() : '—' }}</strong>
+                        </span>
+                        <button
+                            type="button"
+                            @click="applyEstimatedCashSales"
+                            :disabled="estimatedCashSalesFromDrawer === null || estimatedCashSalesFromDrawer < 0"
+                            class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition cursor-pointer disabled:opacity-40"
+                        >
+                            নগদ সেলে বসান
+                        </button>
+                    </div>
+                </div>
+
                 <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
                     <div>
                         <label class="block text-slate-400 font-medium mb-1">ক্যাশ বিক্রয় (Cash)</label>
@@ -478,18 +685,31 @@ const submit = () => {
                             </select>
                         </div>
 
-                        <!-- Quantity Used -->
-                        <div class="w-full sm:w-36">
-                            <label class="block text-slate-400 font-medium mb-1 sm:hidden">ব্যবহৃত পরিমাণ</label>
-                            <div class="relative">
+                        <!-- Quantity Used OR Remaining Stock Toggle -->
+                        <div class="w-full sm:w-52 flex items-center gap-1.5">
+                            <div class="inline-flex rounded-lg border border-slate-800 bg-slate-900 p-0.5 shrink-0 text-[10px]">
+                                <button type="button" @click="setRowMode(item, 'used')" :class="['px-1.5 py-1 rounded font-bold cursor-pointer', item.mode === 'used' ? 'bg-amber-500 text-slate-950' : 'text-slate-400']">খরচ</button>
+                                <button type="button" @click="setRowMode(item, 'remaining')" :class="['px-1.5 py-1 rounded font-bold cursor-pointer', item.mode === 'remaining' ? 'bg-amber-500 text-slate-950' : 'text-slate-400']">বাকি</button>
+                            </div>
+                            <div class="relative flex-1">
                                 <input
+                                    v-if="item.mode === 'used'"
                                     type="number"
                                     step="0.01"
                                     v-model="item.quantity_used"
-                                    placeholder="পরিমাণ"
-                                    class="w-full bg-slate-900 border border-slate-800 rounded-lg pl-3 pr-10 py-2 text-white font-mono focus:border-amber-500 focus:outline-none"
+                                    placeholder="কত খরচ"
+                                    class="w-full bg-slate-900 border border-slate-800 rounded-lg pl-2.5 pr-9 py-2 text-white font-mono focus:border-amber-500 focus:outline-none"
                                 />
-                                <span class="absolute right-2.5 top-2 text-[11px] text-slate-400 font-medium">
+                                <input
+                                    v-else
+                                    type="number"
+                                    step="0.01"
+                                    v-model="item.remaining_stock"
+                                    @input="onRemainingChange(item)"
+                                    placeholder="কত বাকি"
+                                    class="w-full bg-slate-900 border border-amber-500/40 rounded-lg pl-2.5 pr-9 py-2 text-white font-mono focus:border-amber-500 focus:outline-none"
+                                />
+                                <span class="absolute right-2 top-2 text-[10px] text-slate-400 font-medium">
                                     {{ item.unit || 'একক' }}
                                 </span>
                             </div>
@@ -540,34 +760,99 @@ const submit = () => {
                 </div>
             </div>
 
-            <!-- SECTION 3: STAFF & OPERATING COSTS (AUTO-POPULATED) -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <!-- Staff Salary Accrual Card -->
-                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 text-xs">
-                    <div class="flex items-center justify-between mb-2">
-                        <div class="flex items-center space-x-2">
-                            <Users class="w-4 h-4 text-amber-400" />
-                            <h3 class="font-bold text-white">৩. আজকের কর্মী বেতন (হাজিরা অনুযায়ী)</h3>
-                        </div>
-                        <span class="font-mono font-bold text-rose-300">৳{{ staffSalaryCost.toLocaleString() }}</span>
+            <!-- SECTION 3: SELECTABLE EXPENSES, DAILY PRESETS & REMINDERS -->
+            <div class="space-y-4">
+                <!-- Gentle Reminder for Missing Daily Presets -->
+                <div v-if="missingRequiredPresets.length" class="p-3.5 rounded-2xl bg-amber-950 border border-amber-800 text-amber-300 text-xs flex items-start gap-2.5">
+                    <AlertCircle class="w-4 h-4 shrink-0 mt-0.5" />
+                    <div>
+                        <strong class="block mb-0.5">রিমাইন্ডার — এই দৈনিক খরচগুলো এখনো টিক দেওয়া হয়নি:</strong>
+                        <span>{{ missingRequiredPresets.map(p => `${p.name} (৳${p.amount})`).join(', ') }}</span>
                     </div>
-                    <p class="text-[11px] text-slate-400">
-                        আজকের দৈনিক ও মাসিক কর্মীদের হাজিরা অনুযায়ী বেতন স্বয়ংক্রিয়ভাবে ধার্য করা হয়েছে।
-                    </p>
                 </div>
 
-                <!-- Operating Expenses & Wastage Card -->
-                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 text-xs">
-                    <div class="flex items-center justify-between mb-2">
-                        <div class="flex items-center space-x-2">
-                            <Receipt class="w-4 h-4 text-amber-400" />
-                            <h3 class="font-bold text-white">৪. দোকান বিল ও অপচয় ক্ষতি</h3>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <!-- Today's Selectable Costs (Staff + Stock + Operating Expenses) -->
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 text-xs space-y-3">
+                        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                            <h3 class="font-bold text-white flex items-center gap-1.5">
+                                <Receipt class="w-4 h-4 text-amber-400" />
+                                <span>৩. লাভ-লসে যোগ করার খরচ (টিক দিন)</span>
+                            </h3>
+                            <span class="font-mono font-bold text-rose-300">৳{{ (selectedExpensesTotal + (includeStaffSalary ? staffSalaryCost : 0)).toLocaleString() }}</span>
                         </div>
-                        <span class="font-mono font-bold text-rose-300">৳{{ (operatingExpensesTotal + wastageCost).toLocaleString() }}</span>
+
+                        <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer">
+                            <span class="flex items-center gap-2 text-slate-200 font-medium">
+                                <input type="checkbox" v-model="includeStaffSalary" class="rounded text-amber-500" />
+                                <span>আজকের স্টাফ হাজিরা বিল (অটো)</span>
+                            </span>
+                            <span class="font-mono font-bold text-amber-300">৳{{ staffSalaryCost.toLocaleString() }}</span>
+                        </label>
+
+                        <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer">
+                            <span class="flex items-center gap-2 text-slate-200 font-medium">
+                                <input type="checkbox" v-model="includeConsumptions" class="rounded text-amber-500" />
+                                <span>আজকের স্টক থেকে ব্যবহার (FIFO)</span>
+                            </span>
+                            <span class="font-mono font-bold text-amber-300">৳{{ (computedNewUsageCost + alreadyConsumedTotal + consumablesAllocated).toLocaleString() }}</span>
+                        </label>
+
+                        <div v-if="operatingExpenses.length" class="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                            <div class="text-[10px] font-bold text-slate-400 uppercase pt-1">আজকের এন্ট্রি করা খরচ</div>
+                            <label v-for="exp in operatingExpenses" :key="'sel-exp-' + exp.id" class="flex items-center justify-between p-2 rounded-lg bg-slate-950 border border-slate-800/80 cursor-pointer">
+                                <span class="flex items-center gap-2 text-slate-200 truncate">
+                                    <input type="checkbox" :value="exp.id" v-model="selectedExpenseIds" class="rounded text-amber-500 shrink-0" />
+                                    <span class="truncate">{{ exp.category }} — {{ exp.payee || exp.notes || 'খরচ' }}</span>
+                                </span>
+                                <span class="font-mono font-semibold text-slate-200 shrink-0 ml-2">৳{{ exp.amount }}</span>
+                            </label>
+                        </div>
+                        <p v-else class="text-[11px] text-slate-400 italic">আজ কোনো সাধারণ খরচ এন্ট্রি করা হয়নি।</p>
                     </div>
-                    <p class="text-[11px] text-slate-400">
-                        আজকের বিদ্যুৎ, গ্যাস, যাতায়াত বিল (৳{{ operatingExpensesTotal }}) ও অপচয় (৳{{ wastageCost }})।
-                    </p>
+
+                    <!-- Reusable Daily Presets & Extra Ad-Hoc Items -->
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 text-xs space-y-3">
+                        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                            <h3 class="font-bold text-white flex items-center gap-1.5">
+                                <Sparkles class="w-4 h-4 text-amber-400" />
+                                <span>৪. দৈনিক প্রিসেট ও নতুন খরচ</span>
+                            </h3>
+                            <span class="font-mono font-bold text-rose-300">৳{{ (selectedPresetsTotal + extraItemsTotal).toLocaleString() }}</span>
+                        </div>
+
+                        <div v-if="presetStates.length" class="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+                            <div v-for="ps in presetStates" :key="'ps-' + ps.id" class="flex items-center gap-2 p-2 rounded-lg bg-slate-950 border border-slate-800/80">
+                                <input type="checkbox" v-model="ps.checked" class="rounded text-amber-500 shrink-0 cursor-pointer" />
+                                <span class="flex-1 text-slate-200 font-medium truncate">{{ ps.name }}</span>
+                                <input type="number" v-model="ps.amount" class="w-20 text-right bg-slate-900 border border-slate-800 rounded px-2 py-1 font-mono text-white" />
+                                <button type="button" @click="removePreset(ps.id)" class="text-slate-400 hover:text-rose-400 p-1 cursor-pointer" title="প্রিসেট মুছুন">
+                                    <Trash2 class="w-3.5 h-3.5" />
+                                </button>
+                            </div>
+                        </div>
+                        <p v-else class="text-[11px] text-slate-400 italic">নিচে আপনার দৈনিক প্রিসেট যোগ করুন (যেমন: দৈনিক ভাড়া, গ্যাস, বিদ্যুৎ)।</p>
+
+                        <!-- Quick Add Preset -->
+                        <div class="flex items-center gap-1.5 pt-1">
+                            <input type="text" v-model="newPresetName" placeholder="প্রিসেট নাম (যেমন: ভাড়া)" class="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-amber-500" />
+                            <input type="number" v-model="newPresetAmount" placeholder="৳" class="w-20 bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 font-mono text-white focus:outline-none focus:border-amber-500" />
+                            <button type="button" @click="addPreset" class="px-2.5 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold cursor-pointer shrink-0">+ সেভ</button>
+                        </div>
+
+                        <!-- Extra One-Time Items -->
+                        <div class="pt-2 border-t border-slate-800/80 space-y-1.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] font-bold text-slate-400 uppercase">আজকের অতিরিক্ত খরচ (প্রিসেটে নেই)</span>
+                                <button type="button" @click="addExtraItem" class="text-[11px] text-amber-400 font-bold hover:underline cursor-pointer">+ যোগ করুন</button>
+                            </div>
+                            <div v-for="(ex, i) in extraItems" :key="'ex-' + i" class="flex items-center gap-1.5">
+                                <input type="text" v-model="ex.name" placeholder="খরচের নাম" class="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-white" />
+                                <input type="number" v-model="ex.amount" placeholder="৳" class="w-20 bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 font-mono text-white" />
+                                <button type="button" @click="removeExtraItem(i)" class="text-slate-400 hover:text-rose-400 p-1 cursor-pointer"><Trash2 class="w-3.5 h-3.5" /></button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -588,14 +873,34 @@ const submit = () => {
                     "সংরক্ষণ ও সিঙ্ক করুন" চাপলে কাঁচামাল ইনভেন্টরি থেকে FIFO ব্যাচে মাইনাস হবে এবং বিক্রয় রেকর্ড হবে।
                 </div>
 
-                <button
-                    type="submit"
-                    :disabled="isSubmitting"
-                    class="w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/20 flex items-center justify-center space-x-2 transition active:scale-95 cursor-pointer disabled:opacity-50"
-                >
-                    <Check class="w-4 h-4" />
-                    <span>{{ isSubmitting ? 'সংরক্ষণ হচ্ছে...' : 'সংরক্ষণ ও সিঙ্ক করুন (Save & Sync P&L)' }}</span>
-                </button>
+                <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
+                    <Link
+                        :href="`/reports/daily-summary?date=${selectedDate}`"
+                        class="px-4 py-3 rounded-xl bg-slate-900 border border-slate-800 text-slate-200 hover:bg-slate-800 font-bold text-xs flex items-center gap-1.5 transition"
+                    >
+                        <FileText class="w-4 h-4 text-amber-400" />
+                        <span>রিপোর্ট ও ইমেজ</span>
+                    </Link>
+
+                    <button
+                        type="button"
+                        @click="saveClosingSheet"
+                        :disabled="savingClosing"
+                        class="px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                    >
+                        <Check class="w-4 h-4" />
+                        <span>{{ savingClosing ? 'সেভ হচ্ছে...' : 'ক্লোজিং শিট সেভ করুন' }}</span>
+                    </button>
+
+                    <button
+                        type="submit"
+                        :disabled="isSubmitting"
+                        class="flex-1 sm:flex-none px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs sm:text-sm flex items-center justify-center space-x-2 transition active:scale-95 cursor-pointer disabled:opacity-50"
+                    >
+                        <Check class="w-4 h-4" />
+                        <span>{{ isSubmitting ? 'সংরক্ষণ হচ্ছে...' : 'স্টক ও সেল সেভ করুন' }}</span>
+                    </button>
+                </div>
             </div>
         </form>
     </AppLayout>

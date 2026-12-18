@@ -125,6 +125,10 @@ class SmartCostService
         $totalAmount = round($quantity * $unitPrice, 2);
         $paidAmount = isset($data['paid_amount']) ? round((float) $data['paid_amount'], 2) : $totalAmount;
         $accountId = ! empty($data['payment_account_id']) ? (int) $data['payment_account_id'] : null;
+        if ($paidAmount > 0 && ! $accountId) {
+            $defaultAcc = FinancialAccount::where('type', 'cash')->where('is_active', true)->first();
+            $accountId = $defaultAcc ? $defaultAcc->id : 1;
+        }
         $supplierId = ! empty($data['supplier_id']) ? (int) $data['supplier_id'] : ($product->supplier_id ?? null);
 
         if (! $supplierId) {

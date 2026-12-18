@@ -7,6 +7,7 @@ use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\ConsumableAllocationController;
 use App\Http\Controllers\ConsumptionController;
 use App\Http\Controllers\DailySalesController;
+use App\Http\Controllers\DailySummaryController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\ExpenseController;
@@ -60,9 +61,15 @@ Route::middleware('auth')->group(function () {
         Route::post('/cash-reconciliation', [CashReconciliationController::class, 'store'])->name('cash-reconciliation.store');
         Route::post('/cash-reconciliation/sync-sales', [CashReconciliationController::class, 'syncToSales'])->name('cash-reconciliation.sync-sales');
 
-        // Daily Profit & Loss Calculator (Raw Material Usage & Real-Time P&L)
+        // Daily Profit & Loss Calculator (Raw Material Usage, Presets & Daily Closing Sheet)
         Route::get('/calculator', [ProfitCalculatorController::class, 'index'])->name('calculator.index');
         Route::post('/calculator', [ProfitCalculatorController::class, 'store'])->name('calculator.store');
+        Route::post('/calculator/presets', [ProfitCalculatorController::class, 'storePreset'])->name('calculator.presets.store');
+        Route::delete('/calculator/presets/{preset}', [ProfitCalculatorController::class, 'destroyPreset'])->name('calculator.presets.destroy');
+        Route::post('/calculator/closing', [ProfitCalculatorController::class, 'saveClosing'])->name('calculator.closing.save');
+
+        // Unified Bangla Daily Summary Report & Compact Image Export
+        Route::get('/reports/daily-summary', [DailySummaryController::class, 'index'])->name('reports.daily-summary');
 
         // Daily Purchases, Operating Expenses & Combined Transaction Reports
         Route::get('/reports/transactions', [ReportController::class, 'transactions'])->name('reports.transactions');

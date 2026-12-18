@@ -152,6 +152,7 @@ class EmployeeController extends Controller
             'records.*.employee_id' => 'required|exists:employees,id',
             'records.*.status' => 'required|in:present,absent,half_day,leave',
             'records.*.shift' => 'nullable|string|max:50',
+            'records.*.wage_amount' => 'nullable|numeric|min:0',
             'records.*.notes' => 'nullable|string',
         ]);
 
@@ -239,15 +240,21 @@ class EmployeeController extends Controller
             'attendance_date' => 'required|date',
             'status' => 'required|in:present,absent,half_day,leave',
             'shift' => 'nullable|string|max:50',
+            'wage_amount' => 'nullable|numeric|min:0',
             'notes' => 'nullable|string',
         ]);
+
+        $wageAmount = array_key_exists('wage_amount', $validated) && $validated['wage_amount'] !== null && $validated['wage_amount'] !== ''
+            ? round((float) $validated['wage_amount'], 2)
+            : null;
 
         $this->employeeService->markAttendance(
             $validated['employee_id'],
             $validated['attendance_date'],
             $validated['status'],
             $validated['notes'] ?? null,
-            $validated['shift'] ?? null
+            $validated['shift'] ?? null,
+            $wageAmount
         );
 
         return redirect()->back()->with('success', 'Attendance marked.');

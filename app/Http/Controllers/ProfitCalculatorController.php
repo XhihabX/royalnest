@@ -3,11 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Consumption;
+use App\Models\DailyClosing;
+use App\Models\DailyCostPreset;
 use App\Models\DailySale;
 use App\Models\FinancialAccount;
 use App\Models\OperatingExpense;
 use App\Models\Product;
 use App\Models\StockBatch;
+use App\Services\CashReconciliationService;
 use App\Services\ConsumptionRevisionService;
 use App\Services\ConsumptionService;
 use App\Services\DailySalesService;
@@ -24,7 +27,8 @@ class ProfitCalculatorController extends Controller
         protected ConsumptionService $consumptionService,
         protected ConsumptionRevisionService $consumptionRevisionService,
         protected ProfitLossService $profitLossService,
-        protected DailySalesService $dailySalesService
+        protected DailySalesService $dailySalesService,
+        protected CashReconciliationService $cashReconciliationService
     ) {}
 
     /**
@@ -62,8 +66,12 @@ class ProfitCalculatorController extends Controller
                 ];
             });
 
-        // 2. Fetch recorded sales for this date
-        $sale = DailySale::whereDate('sales_date', $date)->first();
+        // 2. Fetch recorded active sales for this date (excluding voided)
+        $sale = DailySale::whereDate('sales_date', $date)
+            ->where(function ($q) {
+                $q->whereNull('reversal_status')->orWhere('reversal_status', '!=', 'voided');
+            })
+            ->first();
         $salesData = [
             'total_sales' => $sale ? (float) $sale->total_sales : 0.00,
             'cash_sales' => $sale ? (float) $sale->cash_sales : 0.00,
@@ -82,8 +90,11 @@ class ProfitCalculatorController extends Controller
 
         $alreadyConsumedTotal = (float) $recordedConsumptions->sum('total_cost');
 
-        // 4. Operating Expenses for this date
+        // 4. Active Operating Expenses for this date (excluding voided)
         $operatingExpenses = OperatingExpense::whereDate('expense_date', $date)
+            ->where(function ($q) {
+                $q->whereNull('reversal_status')->orWhere('reversal_status', '!=', 'voided');
+            })
             ->with('financialAccount')
             ->get();
         $operatingExpensesTotal = (float) $operatingExpenses->sum('amount');
@@ -94,8 +105,14 @@ class ProfitCalculatorController extends Controller
         $consumablesAllocated = (float) ($dailySummary['cost_of_materials']['consumables_allocated'] ?? 0.00);
         $wastageCost = (float) ($dailySummary['operating_costs']['wastage_cost'] ?? 0.00);
 
-        // 6. Accounts
+        // 6. Accounts, Cash Context, Daily Presets & Saved Closing Sheet
         $accounts = FinancialAccount::where('is_active', true)->get();
+        $cashRec = $this->cashReconciliationService->getReconciliationData($date);
+        $presets = DailyCostPreset::where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
+        $closing = DailyClosing::whereDate('closing_date', $date)->first();
 
         return Inertia::render('Calculator/Daily', [
             'date' => $date,
@@ -109,6 +126,14 @@ class ProfitCalculatorController extends Controller
             'consumablesAllocated' => round($consumablesAllocated, 2),
             'wastageCost' => round($wastageCost, 2),
             'accounts' => $accounts,
+            'cashContext' => [
+                'yesterday_cash' => round((float) $cashRec['yesterday_closing_cash'], 2),
+                'opening_cash' => round((float) $cashRec['opening_cash'], 2),
+                'today_cash_outflows' => round((float) $cashRec['today_cash_payments'], 2),
+                'counted_closing_cash' => $cashRec['counted_closing_cash'],
+            ],
+            'presets' => $presets,
+            'closing' => $closing,
         ]);
     }
 
@@ -207,5 +232,112 @@ class ProfitCalculatorController extends Controller
         });
 
         return redirect()->back()->with('success', "Daily raw material usage & sales for {$date} saved and synchronized successfully.");
+    }
+
+    /**
+     * Save a reusable daily fixed-cost preset (e.g. rent, gas, electricity).
+     */
+    public function storePreset(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:120',
+            'category' => 'nullable|string|max:60',
+            'default_amount' => 'required|numeric|min:0',
+            'is_required_daily' => 'nullable|boolean',
+        ]);
+
+        DailyCostPreset::create([
+            'name' => trim($validated['name']),
+            'category' => $validated['category'] ?? 'preset',
+            'default_amount' => round((float) $validated['default_amount'], 2),
+            'is_required_daily' => (bool) ($validated['is_required_daily'] ?? true),
+            'is_active' => true,
+        ]);
+
+        return redirect()->back()->with('success', 'দৈনিক প্রিসেট সেভ হয়েছে।');
+    }
+
+    /**
+     * Deactivate a daily fixed-cost preset.
+     */
+    public function destroyPreset(DailyCostPreset $preset): RedirectResponse
+    {
+        $preset->update(['is_active' => false]);
+
+        return redirect()->back()->with('success', 'প্রিসেট মুছে ফেলা হয়েছে।');
+    }
+
+    /**
+     * Save the user's daily P&L closing sheet (selected expenses, presets, extra items, cash count).
+     */
+    public function saveClosing(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'closing_date' => 'required|date',
+            'yesterday_cash' => 'required|numeric|min:0',
+            'closing_cash' => 'nullable|numeric|min:0',
+            'cash_outflows' => 'required|numeric|min:0',
+            'total_sales' => 'required|numeric|min:0',
+            'selected_expense_ids' => 'nullable|array',
+            'selected_expense_ids.*' => 'integer',
+            'selected_presets' => 'nullable|array',
+            'selected_presets.*.id' => 'nullable|integer',
+            'selected_presets.*.name' => 'required|string|max:120',
+            'selected_presets.*.amount' => 'required|numeric|min:0',
+            'extra_items' => 'nullable|array',
+            'extra_items.*.name' => 'required|string|max:120',
+            'extra_items.*.amount' => 'required|numeric|min:0',
+            'include_staff_salary' => 'nullable|boolean',
+            'include_consumptions' => 'nullable|boolean',
+            'total_pnl_cost' => 'required|numeric|min:0',
+            'net_profit' => 'required|numeric',
+            'notes' => 'nullable|string|max:1000',
+        ]);
+
+        $date = $validated['closing_date'];
+        $userId = auth()->id() ?: 1;
+        $yesterdayCash = round((float) $validated['yesterday_cash'], 2);
+        $closingCash = isset($validated['closing_cash']) && $validated['closing_cash'] !== '' && $validated['closing_cash'] !== null
+            ? round((float) $validated['closing_cash'], 2)
+            : null;
+        $cashOutflows = round((float) $validated['cash_outflows'], 2);
+        $calculatedCashSales = $closingCash !== null
+            ? round(max(0, $closingCash + $cashOutflows - $yesterdayCash), 2)
+            : 0.00;
+
+        DailyClosing::updateOrCreate(
+            ['closing_date' => $date],
+            [
+                'yesterday_cash' => $yesterdayCash,
+                'closing_cash' => $closingCash,
+                'cash_outflows' => $cashOutflows,
+                'calculated_cash_sales' => $calculatedCashSales,
+                'total_sales' => round((float) $validated['total_sales'], 2),
+                'selected_expense_ids' => $validated['selected_expense_ids'] ?? [],
+                'selected_presets' => $validated['selected_presets'] ?? [],
+                'extra_items' => $validated['extra_items'] ?? [],
+                'include_staff_salary' => (bool) ($validated['include_staff_salary'] ?? true),
+                'include_consumptions' => (bool) ($validated['include_consumptions'] ?? true),
+                'total_pnl_cost' => round((float) $validated['total_pnl_cost'], 2),
+                'net_profit' => round((float) $validated['net_profit'], 2),
+                'notes' => $validated['notes'] ?? null,
+                'created_by' => $userId,
+            ]
+        );
+
+        // Keep DailyCashReconciliation in sync when user counted today's drawer cash
+        if ($closingCash !== null) {
+            $this->cashReconciliationService->saveReconciliation([
+                'reconciliation_date' => $date,
+                'yesterday_closing_cash' => $yesterdayCash,
+                'opening_cash' => $yesterdayCash,
+                'counted_closing_cash' => $closingCash,
+                'today_cash_payments' => $cashOutflows,
+                'status' => 'confirmed',
+                'notes' => $validated['notes'] ?? 'Saved from Daily Closing Sheet',
+            ], $userId);
+        }
+
+        return redirect()->back()->with('success', 'আজকের লাভ-লস ক্লোজিং শিট সংরক্ষিত হয়েছে।');
     }
 }

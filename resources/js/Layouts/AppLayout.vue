@@ -34,9 +34,14 @@ import {
     ChefHat,
     CircleDot,
     Sliders,
-    DollarSign
+    DollarSign,
+    Sun,
+    Moon,
+    Palette,
+    FileText
 } from 'lucide-vue-next';
 import { useI18n } from '../Composables/useI18n';
+import { useTheme } from '../Composables/useTheme';
 import VoiceInputButton from '@/Components/Voice/VoiceInputButton.vue';
 
 defineProps({
@@ -48,6 +53,7 @@ const flash = computed(() => page.props.flash || {});
 const authUser = computed(() => page.props.auth?.user || null);
 const unmarkedStaffCount = computed(() => page.props.unmarked_staff_count || 0);
 const { t, currentLocale, toggleLocale } = useI18n();
+const { themes, currentTheme, setTheme, cycleTheme, activeThemeMeta } = useTheme();
 
 const showMobileMenu = ref(false);
 const activeDropdown = ref(null); // 'kitchen', 'team', 'finance'
@@ -75,12 +81,14 @@ const toggleDropdown = (name) => {
     activeDropdown.value = activeDropdown.value === name ? null : name;
 };
 
-// 1. Core Direct Links
+// 1. Core Direct Links (Calm, Essential 5-6 items)
 const coreNav = computed(() => [
-    { label: t('dashboard', 'Overview'), href: '/', icon: LayoutDashboard },
-    { label: t('daily_costs', 'Daily Costs'), href: '/daily-costs', icon: Sparkles, badge: 'Voice' },
-    { label: t('pnl_calculator', 'Calculator'), href: '/calculator', icon: Calculator },
-    { label: t('daily_sales', 'Daily Sales'), href: '/sales', icon: ShoppingBag },
+    { label: 'হোম', href: '/', icon: LayoutDashboard },
+    { label: 'এন্ট্রি', href: '/daily-costs', icon: Sparkles },
+    { label: 'স্টক', href: '/products', icon: Boxes },
+    { label: 'স্টাফ', href: '/employees', icon: Users, badge: unmarkedStaffCount.value > 0 ? String(unmarkedStaffCount.value) : null },
+    { label: 'লাভ-লস', href: '/calculator', icon: Calculator },
+    { label: 'দৈনিক রিপোর্ট', href: '/reports/daily-summary', icon: FileText },
 ]);
 
 // 2. Kitchen & Inventory Group
@@ -105,6 +113,8 @@ const teamItems = computed(() => [
 
 // 4. Finance & Reports Group
 const financeItems = computed(() => [
+    { label: 'দৈনিক রিপোর্ট (ইমেজ)', desc: 'দিনের সম্পূর্ণ রিপোর্ট ও ইমেজ ডাউনলোড', href: '/reports/daily-summary', icon: FileText },
+    { label: t('daily_sales', 'দৈনিক সেল'), desc: 'নগদ, বিকাশ, নগদ ও কার্ড বিক্রি', href: '/sales', icon: ShoppingBag },
     { label: t('cash_reconciliation', 'ক্যাশ মিলানো'), desc: 'রাতে ক্যাশ বাক্স গুনে মিলান', href: '/cash-reconciliation', icon: Calculator },
     { label: t('expenses', 'দোকান খরচ'), desc: 'ভাড়া, বিদ্যুৎ, গ্যাস, মেরামত', href: '/expenses', icon: Receipt },
     { label: t('accounts', 'ক্যাশ ও ব্যাংক'), desc: 'ক্যাশ, বিকাশ, নগদ ও ব্যাংক', href: '/accounts', icon: Landmark },
@@ -137,9 +147,9 @@ const handleGlobalVoiceApply = (parsed) => {
 </script>
 
 <template>
-    <div class="min-h-screen bg-gradient-to-b from-slate-950 via-[#0a0f18] to-slate-950 text-slate-100 flex flex-col font-sans select-none sm:select-auto">
+    <div class="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans select-none sm:select-auto transition-colors duration-200">
         <!-- Top Sticky Header -->
-        <header class="border-b border-amber-500/10 bg-slate-950/90 backdrop-blur-md sticky top-0 z-40 shadow-lg shadow-black/20">
+        <header class="border-b border-slate-800 bg-slate-900/95 backdrop-blur-md sticky top-0 z-40 shadow-sm">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
                 <!-- Brand / Logo -->
                 <div class="flex items-center space-x-3">
@@ -174,12 +184,25 @@ const handleGlobalVoiceApply = (parsed) => {
                     <Link
                         v-if="unmarkedStaffCount > 0"
                         href="/employees/attendance/bulk"
-                        class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 hover:bg-rose-500/25 text-xs font-bold transition animate-pulse"
+                        class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 hover:bg-rose-500/20 text-xs font-semibold transition"
                         title="Today's attendance pending"
                     >
                         <Clock class="w-3.5 h-3.5 text-rose-400 shrink-0" />
                         <span>{{ unmarkedStaffCount }} {{ t('attendance_pending', 'হাজিরা বাকি') }}</span>
                     </Link>
+
+                    <!-- Calm 3-Theme Switcher (Warm Paper / Soft Neutral / Soft Charcoal) -->
+                    <button
+                        type="button"
+                        @click="cycleTheme"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-800 bg-slate-950 hover:bg-slate-800 text-xs font-semibold text-slate-200 transition active:scale-95 cursor-pointer"
+                        :title="'থিম পরিবর্তন করুন: ' + activeThemeMeta().label"
+                    >
+                        <Moon v-if="currentTheme === 'soft-charcoal'" class="w-3.5 h-3.5 text-amber-400" />
+                        <Sun v-else-if="currentTheme === 'soft-neutral'" class="w-3.5 h-3.5 text-amber-400" />
+                        <Palette v-else class="w-3.5 h-3.5 text-amber-400" />
+                        <span class="hidden sm:inline text-xs">{{ activeThemeMeta().labelBn }}</span>
+                    </button>
 
                     <!-- Language Switcher Toggle -->
                     <button
@@ -500,7 +523,7 @@ const handleGlobalVoiceApply = (parsed) => {
                     <span class="text-[10px] leading-tight">{{ t('employees', 'কর্মী') }}</span>
                     <span 
                         v-if="unmarkedStaffCount > 0" 
-                        class="w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-slate-950 absolute top-1 right-4 animate-pulse"
+                        class="w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-slate-950 absolute top-1 right-4"
                     ></span>
                     <span v-else-if="isActive('/employees')" class="w-1.5 h-1.5 rounded-full bg-amber-400 mt-0.5"></span>
                 </Link>
@@ -545,6 +568,31 @@ const handleGlobalVoiceApply = (parsed) => {
                     >
                         <X class="w-5 h-5" />
                     </button>
+                </div>
+
+                <!-- Theme Selector inside Mobile Drawer -->
+                <div>
+                    <h3 class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">থিম পছন্দ করুন</h3>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button
+                            v-for="th in themes"
+                            :key="th.id"
+                            type="button"
+                            @click="setTheme(th.id)"
+                            :class="[
+                                'p-2.5 rounded-xl border text-left transition flex flex-col gap-1 cursor-pointer',
+                                currentTheme === th.id
+                                    ? 'bg-amber-500/15 border-amber-500/50 text-amber-200 font-bold'
+                                    : 'bg-slate-950 border-slate-800 text-slate-300'
+                            ]"
+                        >
+                            <span class="flex items-center gap-1.5">
+                                <span class="w-3.5 h-3.5 rounded-full border border-slate-600 shrink-0" :style="{ backgroundColor: th.swatch }"></span>
+                                <span class="text-xs">{{ th.labelBn }}</span>
+                            </span>
+                            <span class="text-[10px] text-slate-400 leading-tight">{{ th.label }}</span>
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Section 1: Kitchen & Stock -->

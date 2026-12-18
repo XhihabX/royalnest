@@ -7,6 +7,7 @@ use App\Models\Consumption;
 use App\Models\DailySale;
 use App\Models\Employee;
 use App\Models\EmployeeAdvance;
+use App\Models\EmployeeAttendance;
 use App\Models\FinancialAccount;
 use App\Models\OperatingExpense;
 use App\Models\Product;
@@ -68,7 +69,10 @@ class SmartCostController extends Controller
             ->map(function ($emp) {
                 $monthlyAgreed = (float) $emp->agreed_salary;
                 $currentMonth = now()->format('Y-m');
-                $paidThisMonth = $emp->salaryPayments->where('month_year', $currentMonth)->sum('amount');
+                $paidThisMonth = $emp->salaryPayments
+                    ->filter(fn ($p): bool => $p->reversal_status === null || $p->reversal_status !== 'voided')
+                    ->where('month_year', $currentMonth)
+                    ->sum('amount');
                 $heldDeposit = 0.00;
                 if ((float) $emp->held_salary_amount > 0) {
                     $heldDeposit = (float) $emp->held_salary_amount;
@@ -78,11 +82,20 @@ class SmartCostController extends Controller
                 }
                 $accrued = $monthlyAgreed;
                 if ($emp->salary_type === 'daily') {
-                    $present = $emp->attendances->where('status', 'present')->where('attendance_date', '>=', now()->startOfMonth()->toDateString())->count();
-                    $half = $emp->attendances->where('status', 'half_day')->where('attendance_date', '>=', now()->startOfMonth()->toDateString())->count();
-                    $accrued = round(($present + 0.5 * $half) * $monthlyAgreed, 2);
+                    $monthAttendances = $emp->attendances->filter(
+                        fn ($a): bool => str_starts_with($a->attendance_date->toDateString(), $currentMonth)
+                    );
+                    $datesGrouped = $monthAttendances->groupBy(fn ($a): string => $a->attendance_date->toDateString());
+                    $dailyEarned = 0.0;
+                    foreach ($datesGrouped as $dayRecords) {
+                        $dailyEarned += EmployeeAttendance::resolveDailyWage($dayRecords, $monthlyAgreed);
+                    }
+                    $accrued = round($dailyEarned, 2);
                 }
                 $unpaidPayable = max(0, round($accrued - $paidThisMonth - $heldDeposit, 2));
+                $outstandingAdvance = $emp->advances
+                    ->filter(fn ($a): bool => $a->reversal_status === null || $a->reversal_status !== 'voided')
+                    ->sum('remaining_balance');
 
                 return [
                     'id' => $emp->id,
@@ -93,7 +106,7 @@ class SmartCostController extends Controller
                     'salary_type' => $emp->salary_type,
                     'agreed_salary' => $emp->agreed_salary,
                     'unpaid_payable' => $unpaidPayable,
-                    'outstanding_advance' => round($emp->advances->sum('remaining_balance'), 2),
+                    'outstanding_advance' => round((float) $outstandingAdvance, 2),
                 ];
             });
 
@@ -109,7 +122,25 @@ class SmartCostController extends Controller
         $recentExpenses = OperatingExpense::whereDate('expense_date', $date)
             ->with('financialAccount')
             ->latest('id')
-            ->limit(10)
+            ->limit(15)
+            ->get();
+
+        $recentSalaryPayments = SalaryPayment::whereDate('payment_date', $date)
+            ->with(['employee', 'account'])
+            ->latest('id')
+            ->limit(15)
+            ->get();
+
+        $recentAdvances = EmployeeAdvance::whereDate('advance_date', $date)
+            ->with(['employee', 'account'])
+            ->latest('id')
+            ->limit(15)
+            ->get();
+
+        $recentSupplierPayments = SupplierPayment::whereDate('payment_date', $date)
+            ->with(['supplier', 'account'])
+            ->latest('id')
+            ->limit(15)
             ->get();
 
         // Instant Daily Summary Calculation for the Selected Date
@@ -120,7 +151,13 @@ class SmartCostController extends Controller
 
         $rawMaterialPurchases = 0;
         $packagingPurchases = 0;
+        $cashPurchasesTotal = 0;
+        $duePurchasesTotal = 0;
         foreach ($activePurchases as $p) {
+            $paid = (float) $p->paid_amount;
+            $due = max(0.0, (float) $p->total_amount - $paid);
+            $cashPurchasesTotal += $paid;
+            $duePurchasesTotal += $due;
             foreach ($p->items as $item) {
                 $itemSubtotal = (float) ($item->subtotal ?? ($item->purchase_quantity * $item->unit_price));
                 if ($item->product?->product_type === 'packaging') {
@@ -158,6 +195,8 @@ class SmartCostController extends Controller
             'raw_material_purchases' => round($rawMaterialPurchases, 2),
             'packaging_purchases' => round($packagingPurchases, 2),
             'total_purchases' => round($rawMaterialPurchases + $packagingPurchases, 2),
+            'cash_purchases_paid' => round($cashPurchasesTotal, 2),
+            'due_purchases_unpaid' => round($duePurchasesTotal, 2),
             'operating_expenses' => round($operatingExpenses, 2),
             'supplier_payments' => round($supplierPayouts, 2),
             'salary_payments' => round($salaryPayouts, 2),
@@ -177,6 +216,9 @@ class SmartCostController extends Controller
             'accounts' => $accounts,
             'recentPurchases' => $recentPurchases,
             'recentExpenses' => $recentExpenses,
+            'recentSalaryPayments' => $recentSalaryPayments,
+            'recentAdvances' => $recentAdvances,
+            'recentSupplierPayments' => $recentSupplierPayments,
             'dailySummary' => $dailySummary,
             'selectedDate' => $date,
             'filters' => [

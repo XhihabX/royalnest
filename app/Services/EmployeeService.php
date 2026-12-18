@@ -63,7 +63,7 @@ class EmployeeService
             'department' => $data['department'] ?? 'kitchen',
             'tags' => is_array($data['tags'] ?? null) ? implode(', ', $data['tags']) : ($data['tags'] ?? null),
             'joining_date' => $data['joining_date'] ?? now()->toDateString(),
-            'salary_type' => $data['salary_type'] ?? 'monthly',
+            'salary_type' => $data['salary_type'] ?? 'daily',
             'agreed_salary' => (float) $data['agreed_salary'],
             'held_salary_days' => isset($data['held_salary_days']) ? (int) $data['held_salary_days'] : 0,
             'held_salary_amount' => isset($data['held_salary_amount']) ? (float) $data['held_salary_amount'] : 0.00,
@@ -130,10 +130,16 @@ class EmployeeService
     }
 
     /**
-     * Mark daily attendance for an individual employee with optional shift.
+     * Mark daily attendance for an individual employee with optional shift and custom wage override.
      */
-    public function markAttendance(int $employeeId, string $date, string $status, ?string $notes = null, ?string $shift = null): EmployeeAttendance
-    {
+    public function markAttendance(
+        int $employeeId,
+        string $date,
+        string $status,
+        ?string $notes = null,
+        ?string $shift = null,
+        ?float $wageAmount = null
+    ): EmployeeAttendance {
         return EmployeeAttendance::updateOrCreate(
             [
                 'employee_id' => $employeeId,
@@ -142,18 +148,23 @@ class EmployeeService
             ],
             [
                 'status' => $status,
+                'wage_amount' => $wageAmount,
                 'notes' => $notes,
             ]
         );
     }
 
     /**
-     * Bulk mark attendance for all employees on a given date with shift support.
+     * Bulk mark attendance for all employees on a given date with shift and custom wage support.
      */
     public function recordBulkAttendance(string $date, array $records): void
     {
         DB::transaction(function () use ($date, $records) {
             foreach ($records as $rec) {
+                $wageAmount = array_key_exists('wage_amount', $rec) && $rec['wage_amount'] !== null && $rec['wage_amount'] !== ''
+                    ? round((float) $rec['wage_amount'], 2)
+                    : null;
+
                 EmployeeAttendance::updateOrCreate(
                     [
                         'employee_id' => (int) $rec['employee_id'],
@@ -162,6 +173,7 @@ class EmployeeService
                     ],
                     [
                         'status' => $rec['status'],
+                        'wage_amount' => $wageAmount,
                         'notes' => $rec['notes'] ?? null,
                     ]
                 );
@@ -429,26 +441,28 @@ class EmployeeService
         $agreedSalary = (float) $employee->agreed_salary;
         $accruedSalary = $agreedSalary;
 
-        // If daily wage, evaluate distinct calendar dates to preserve salary rules (no arbitrary cuts or duplicate charges)
+        // If daily wage, evaluate distinct calendar dates to preserve salary rules and honor custom wage overrides
         if ($employee->salary_type === 'daily') {
             $datesGrouped = $monthAttendances->groupBy(fn ($a) => $a->attendance_date->toDateString());
-            $effectiveDays = 0.0;
-            foreach ($datesGrouped as $dateStr => $dayRecords) {
-                if ($dayRecords->contains('status', 'present')) {
-                    $effectiveDays += 1.0;
-                } elseif ($dayRecords->contains('status', 'half_day')) {
-                    $effectiveDays += 0.5;
-                }
+            $totalDailyEarned = 0.0;
+            foreach ($datesGrouped as $dayRecords) {
+                $totalDailyEarned += EmployeeAttendance::resolveDailyWage($dayRecords, $agreedSalary);
             }
-            $accruedSalary = round($effectiveDays * $agreedSalary, 2);
+            $accruedSalary = round($totalDailyEarned, 2);
         }
 
-        $paidThisMonth = $employee->salaryPayments
+        $activePayments = $employee->salaryPayments
+            ->filter(fn ($p): bool => $p->reversal_status === null || $p->reversal_status !== 'voided');
+
+        $paidThisMonth = $activePayments
             ->where('month_year', $currentMonth)
             ->sum('amount');
 
-        $totalAdvancesTaken = $employee->advances->sum('amount');
-        $outstandingAdvances = $employee->advances->sum('remaining_balance');
+        $activeAdvances = $employee->advances
+            ->filter(fn ($a): bool => $a->reversal_status === null || $a->reversal_status !== 'voided');
+
+        $totalAdvancesTaken = $activeAdvances->sum('amount');
+        $outstandingAdvances = $activeAdvances->sum('remaining_balance');
 
         // Held salary deposit (Security deposit / 3-5 days on hold)
         $heldDeposit = 0.00;
@@ -545,7 +559,11 @@ class EmployeeService
                 : round($agreedSalary / 30, 2);
 
             if ($emp->salary_type === 'daily') {
-                $earnedSalary = round($effectiveDays * $agreedSalary, 2);
+                $dailyEarned = 0.0;
+                foreach ($datesGrouped as $dayRecords) {
+                    $dailyEarned += EmployeeAttendance::resolveDailyWage($dayRecords, $agreedSalary);
+                }
+                $earnedSalary = round($dailyEarned, 2);
             } else {
                 // Monthly salary: full salary minus unexcused absences and half-day deductions
                 $absentDeduction = round(($absentDays + ($halfDays * 0.5)) * $dailyRate, 2);

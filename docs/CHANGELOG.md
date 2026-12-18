@@ -2,6 +2,33 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2026-12-18] — Calm 3-Theme UI, Sync Integrity Fixes, Custom Attendance Wages, Daily Closing Sheet & Bangla Report Image Export
+
+**What:**
+1. **Synchronization Integrity & Custom Daily Attendance Wage** (`database/migrations/2026_12_18_020732_add_wage_amount_to_employee_attendances_table.php`, `app/Models/EmployeeAttendance.php`, `app/Services/EmployeeService.php`, `app/Services/ProfitLossService.php`, `app/Services/CashReconciliationService.php`, `app/Http/Controllers/SmartCostController.php`, `app/Http/Controllers/ProfitCalculatorController.php`, `app/Http/Controllers/EmployeeController.php`, `app/Services/SmartCostService.php`, `resources/js/Pages/Employees/BulkAttendance.vue`, `resources/js/Pages/Employees/Index.vue`):
+   - Added nullable `wage_amount` to `employee_attendances` and centralized daily wage calculation in `EmployeeAttendance::resolveDailyWage()` so custom per-day wages (e.g. early leave ৳200) immediately sync across P&L, staff profile, monthly payroll, and Daily Costs without double-counting multi-shift days.
+   - Defaulted new staff `salary_type` to `daily` (while preserving existing `monthly`/`hourly` records).
+   - Fixed `CashReconciliationService` to exclude `reversed`, `compensating`, and `voided` `AccountTransaction` rows and voided `DailySale` records, and to carry forward the most recent prior `counted_closing_cash` across skipped/closed days.
+   - Fixed `EmployeeService::getEmployeeProfile`, `SmartCostController`, and `ProfitCalculatorController` to exclude voided payments, advances, sales, and operating expenses.
+   - Added `recentSalaryPayments`, `recentAdvances`, and `recentSupplierPayments` to `SmartCostController` so payouts immediately appear on the Daily Costs screen.
+   - Safely defaulted `SmartCostService::handlePurchase` cash account to the active cash drawer when `paid_amount > 0` and no account ID is supplied.
+2. **Calm 3-Theme UI & Mobile-First Navigation** (`resources/css/app.css`, `resources/js/Composables/useTheme.js`, `resources/views/app.blade.php`, `resources/js/Layouts/AppLayout.vue`):
+   - Added 3 curated, eye-friendly themes via Tailwind v4 CSS variables with `localStorage` persistence and zero-flash inline `<head>` initialization: **Warm Paper** (default light cream), **Soft Neutral** (clean soft white/gray), and **Soft Charcoal** (gentle dark charcoal).
+   - Added 1-tap theme switcher in the top bar and 3-card selector inside the mobile drawer, removed harsh pulsing/glow effects, and streamlined top navigation to 6 core links (`হোম`, `এন্ট্রি`, `স্টক`, `স্টাফ`, `লাভ-লস`, `দৈনিক রিপোর্ট`) while keeping all existing pages inside grouped menus/drawer.
+3. **Simplified Universal Entry & 4 Separate Lists** (`resources/js/Pages/Costs/Index.vue`):
+   - Added 1-tap `নগদ` / `বাকি` / `আংশিক` payment mode pills on Purchase entry (auto-syncing `paid_amount` while respecting due/partial choices).
+   - Grouped the "আজকের রেকর্ড" panel into 4 clearly separated, filterable lists: **নগদে কেনা**, **বাকিতে কেনা / বিল বাকি**, **আগের পুরানো বিল শোধ**, and **অন্যান্য খরচ ও স্টাফ**.
+4. **Daily P&L Closing Sheet, Presets, Reminders & Used/Remaining Stock Toggle** (`database/migrations/2026_12_18_021437_create_daily_cost_presets_and_closings_tables.php`, `app/Models/DailyCostPreset.php`, `app/Models/DailyClosing.php`, `app/Http/Controllers/ProfitCalculatorController.php`, `resources/js/Pages/Calculator/Daily.vue`):
+   - Added `খরচ` / `বাকি` (`used` / `remaining`) toggle per stock usage row (auto-computing used quantity from remaining shelf stock for FIFO deduction).
+   - Added Cash Drawer Auto-Sales helper (`নগদ + আজকের ক্যাশ খরচ − গতকালকের ক্যাশ`).
+   - Added reusable `daily_cost_presets` with gentle reminders for unchecked daily items, selectable expense checkboxes, ad-hoc extra items, and persistent `daily_closings` snapshots synced with `DailyCashReconciliation`.
+5. **Unified Bangla Daily Summary Report & Compact Image Export** (`app/Http/Controllers/DailySummaryController.php`, `resources/js/Pages/Reports/DailySummary.vue`, `resources/js/Composables/useDailyReportImage.js`, `routes/web.php`):
+   - Added `/reports/daily-summary` displaying **গতকালকের ক্যাশ**, **সেল**, **লাভ/লস**, **নগদ**, and the 4 separated transaction lists plus FIFO stock usage.
+   - Added zero-dependency HTML5 `<canvas>` exporter producing a crisp, compact Bangla JPEG (~90–220 KB) on a clean white background with dark-slate charcoal text ready for WhatsApp sharing.
+6. **Verification**: Added `tests/Feature/SyncIntegrityAndCustomAttendanceWageTest.php` covering custom attendance wage sync, cash reconciliation reversal exclusion & carry-forward, FIFO rice batch split (5×100 + 5×120 = 1,100), voided exclusion in calculator, daily presets/closings, and the 4-bucket daily summary report.
+
+---
+
 ## [2026-11-14] — Phase 1.1: Immutable Financial Ledger, Calculator Consumption Revision & Strict Channel Isolation
 
 **What:**

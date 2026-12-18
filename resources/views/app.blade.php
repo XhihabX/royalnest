@@ -10,9 +10,25 @@
         <meta name="apple-mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
         <meta name="apple-mobile-web-app-title" content="Royal Nest">
-        <meta name="theme-color" content="#0f172a">
+        <meta name="theme-color" content="#f4efe6">
         <link rel="manifest" href="/manifest.json">
         <link rel="apple-touch-icon" href="/icons/icon-192.png">
+        <script>
+            (function () {
+                try {
+                    var allowed = ['warm-paper', 'soft-neutral', 'soft-charcoal'];
+                    var saved = localStorage.getItem('royalnest_theme');
+                    var theme = allowed.indexOf(saved) !== -1 ? saved : 'warm-paper';
+                    document.documentElement.setAttribute('data-theme', theme);
+                    if (theme === 'soft-charcoal') {
+                        document.documentElement.classList.add('dark');
+                    }
+                    var colors = { 'warm-paper': '#f4efe6', 'soft-neutral': '#f3f4f6', 'soft-charcoal': '#141517' };
+                    var meta = document.querySelector('meta[name="theme-color"]');
+                    if (meta && colors[theme]) meta.setAttribute('content', colors[theme]);
+                } catch (e) {}
+            })();
+        </script>
 
         <title inertia>{{ config('app.name', 'Royal Nest Restaurant ERP') }}</title>
 
