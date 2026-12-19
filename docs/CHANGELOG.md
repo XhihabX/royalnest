@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2026-12-19] — WCAG-AA Color Contrast Overhaul, UI Polish & Universal Bengali Numerals
+
+**What:**
+1. **Color Contrast & Theme Harmonization** (`resources/css/app.css`, `resources/js/Layouts/AppLayout.vue`):
+   - Recalibrated all 3 themes (`warm-paper`, `soft-neutral`, `soft-charcoal`) to WCAG-AA contrast levels and harmonized secondary accents (`purple`, `cyan`, `orange`, `blue`, `indigo`, `gray`) so no garish or dark-on-dark/yellow-on-white text appears in any mode.
+   - Extended light-theme white-text protection to all descendants inside colored buttons and gradient containers, fixed `hover:bg-amber-400` in light mode, styled native `<select> option` tags, softened light-mode modal backdrops, and excluded `<input>`/`<select>`/`<textarea>`/`<button>` from card glassmorphism shadows/borders.
+   - Added responsive `max-w-[calc(100vw-2rem)]` to the desktop `আরও` dropdown and active amber highlight + `safe-area-inset-bottom` padding to the mobile bottom bar.
+2. **Global Bengali Numerals (Excluding Phone Numbers & Dates)** (`resources/js/Utils/bnDigits.js`, `resources/js/app.js`, `resources/js/Composables/useI18n.js`, 22 Vue pages/components):
+   - Added global Vue helpers (`$bn`, `$bnNum`, `$tk`) and exported `formatCurrency` / `formatNumber` from `useI18n.js` (fixing missing import in `Cash/Reconciliation.vue`).
+   - Converted 120+ numeric/currency/salary/stock/count formatters across all Vue screens to Bengali digits (`০১২৩৪৫৬৭৮৯`), strictly keeping phone numbers and dates in English digits.
+
+---
+
 ## [2026-12-19] — Restaurant-Specific Bangla Staff Roles
 
 **What:**

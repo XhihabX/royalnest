@@ -159,31 +159,31 @@ const printSheet = () => {
                 <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4">
                     <span class="text-[11px] font-bold text-slate-400 block">মোট অর্জিত বেতন</span>
                     <span class="text-xl font-black font-mono text-white mt-1 block">
-                        ৳ {{ Number(payroll.totals?.total_earned || 0).toLocaleString() }}
+                        ৳ {{ Number(payroll.totals?.total_earned || 0).toLocaleString('bn-BD') }}
                     </span>
                 </div>
                 <div class="bg-slate-900/90 border border-emerald-500/30 rounded-2xl p-4">
                     <span class="text-[11px] font-bold text-emerald-400 block">এই মাসে দেওয়া হয়েছে</span>
                     <span class="text-xl font-black font-mono text-emerald-400 mt-1 block">
-                        ৳ {{ Number(payroll.totals?.total_paid || 0).toLocaleString() }}
+                        ৳ {{ Number(payroll.totals?.total_paid || 0).toLocaleString('bn-BD') }}
                     </span>
                 </div>
                 <div class="bg-slate-900/90 border border-rose-500/30 rounded-2xl p-4">
                     <span class="text-[11px] font-bold text-rose-400 block">এখনো বাকি পাওনা</span>
                     <span class="text-xl font-black font-mono text-rose-400 mt-1 block">
-                        ৳ {{ Number(payroll.totals?.total_due || 0).toLocaleString() }}
+                        ৳ {{ Number(payroll.totals?.total_due || 0).toLocaleString('bn-BD') }}
                     </span>
                 </div>
                 <div class="bg-slate-900/90 border border-amber-500/30 rounded-2xl p-4">
                     <span class="text-[11px] font-bold text-amber-400 block">মোট অ্যাডভান্স বাকি</span>
                     <span class="text-xl font-black font-mono text-amber-400 mt-1 block">
-                        ৳ {{ Number(payroll.totals?.total_advances || 0).toLocaleString() }}
+                        ৳ {{ Number(payroll.totals?.total_advances || 0).toLocaleString('bn-BD') }}
                     </span>
                 </div>
                 <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 col-span-2 lg:col-span-1">
                     <span class="text-[11px] font-bold text-slate-400 block">হোল্ড বেতন (জমা)</span>
                     <span class="text-xl font-black font-mono text-slate-200 mt-1 block">
-                        ৳ {{ Number(payroll.totals?.total_held || 0).toLocaleString() }}
+                        ৳ {{ Number(payroll.totals?.total_held || 0).toLocaleString('bn-BD') }}
                     </span>
                 </div>
             </div>
@@ -216,29 +216,29 @@ const printSheet = () => {
                                 </td>
                                 <td class="px-3 py-3.5 text-center">
                                     <div class="inline-flex items-center gap-1.5 font-mono text-[11px]">
-                                        <span class="px-1.5 py-0.5 rounded bg-emerald-950/70 text-emerald-400 border border-emerald-800/40" title="আছে">{{ w.present_days }}P</span>
-                                        <span class="px-1.5 py-0.5 rounded bg-amber-950/70 text-amber-400 border border-amber-800/40" title="হাফ ডে">{{ w.half_days }}H</span>
-                                        <span class="px-1.5 py-0.5 rounded bg-blue-950/70 text-blue-400 border border-blue-800/40" title="ছুটি">{{ w.leave_days }}L</span>
-                                        <span class="px-1.5 py-0.5 rounded bg-rose-950/70 text-rose-400 border border-rose-800/40" title="আসেনি">{{ w.absent_days }}A</span>
+                                        <span class="px-1.5 py-0.5 rounded bg-emerald-950/70 text-emerald-400 border border-emerald-800/40" title="আছে">{{ $bn(w.present_days) }}P</span>
+                                        <span class="px-1.5 py-0.5 rounded bg-amber-950/70 text-amber-400 border border-amber-800/40" title="হাফ ডে">{{ $bn(w.half_days) }}H</span>
+                                        <span class="px-1.5 py-0.5 rounded bg-blue-950/70 text-blue-400 border border-blue-800/40" title="ছুটি">{{ $bn(w.leave_days) }}L</span>
+                                        <span class="px-1.5 py-0.5 rounded bg-rose-950/70 text-rose-400 border border-rose-800/40" title="আসেনি">{{ $bn(w.absent_days) }}A</span>
                                     </div>
-                                    <span class="block text-[10px] text-slate-500 mt-0.5">মোট {{ w.effective_days }} দিন কাজ</span>
+                                    <span class="block text-[10px] text-slate-500 mt-0.5">মোট {{ $bnNum(w.effective_days) }} দিন কাজ</span>
                                 </td>
                                 <td class="px-3 py-3.5 text-right font-mono text-slate-300">
-                                    ৳{{ w.agreed_salary.toLocaleString() }}
+                                    ৳{{ w.agreed_salary.toLocaleString('bn-BD') }}
                                     <span class="block text-[10px] text-slate-500">৳{{ w.daily_rate }}/দিন</span>
                                 </td>
                                 <td class="px-3 py-3.5 text-right font-mono font-bold text-amber-300">
-                                    ৳{{ w.earned_salary.toLocaleString() }}
+                                    ৳{{ w.earned_salary.toLocaleString('bn-BD') }}
                                 </td>
                                 <td class="px-3 py-3.5 text-right font-mono font-bold text-emerald-400">
-                                    ৳{{ w.paid_this_month.toLocaleString() }}
+                                    ৳{{ w.paid_this_month.toLocaleString('bn-BD') }}
                                 </td>
                                 <td class="px-3 py-3.5 text-right font-mono text-amber-400">
-                                    ৳{{ w.outstanding_advances.toLocaleString() }}
+                                    ৳{{ w.outstanding_advances.toLocaleString('bn-BD') }}
                                 </td>
                                 <td class="px-3 py-3.5 text-right font-mono font-black">
                                     <span v-if="w.remaining_due > 0" class="text-rose-400">
-                                        ৳{{ w.remaining_due.toLocaleString() }}
+                                        ৳{{ w.remaining_due.toLocaleString('bn-BD') }}
                                     </span>
                                     <span v-else class="inline-flex items-center gap-1 text-emerald-400 text-[11px]">
                                         <CheckCircle2 class="w-3.5 h-3.5" /> পরিশোধ

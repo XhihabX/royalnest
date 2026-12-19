@@ -1,6 +1,7 @@
 import { ref, computed } from 'vue';
 import en from '../i18n/en.json';
 import bn from '../i18n/bn.json';
+import { toBnDigits, formatBnNumber, formatBnCurrency } from '../Utils/bnDigits';
 
 const dictionaries = { en, bn };
 
@@ -43,6 +44,9 @@ export function useI18n() {
     toggleLocale,
     t,
     isBengali,
+    toBnDigits,
+    formatNumber: formatBnNumber,
+    formatCurrency: formatBnCurrency,
   };
 }
 

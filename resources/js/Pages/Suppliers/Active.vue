@@ -151,7 +151,7 @@ const submitAdvance = () => {
                 <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
                     <div>
                         <span class="text-xs font-medium text-rose-400 block">{{ t('total_payable_due', 'Total Outstanding Dues') }}</span>
-                        <span class="text-2xl font-bold font-mono text-rose-400 mt-0.5 block">৳ {{ stats.total_payable.toLocaleString() }}</span>
+                        <span class="text-2xl font-bold font-mono text-rose-400 mt-0.5 block">৳ {{ stats.total_payable.toLocaleString('bn-BD') }}</span>
                     </div>
                     <div class="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400">
                         <AlertCircle class="w-5 h-5" />
@@ -161,7 +161,7 @@ const submitAdvance = () => {
                 <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
                     <div>
                         <span class="text-xs font-medium text-slate-400 block">{{ t('total_purchased', 'Total Bills Received') }}</span>
-                        <span class="text-2xl font-bold font-mono text-amber-400 mt-0.5 block">৳ {{ stats.total_purchased.toLocaleString() }}</span>
+                        <span class="text-2xl font-bold font-mono text-amber-400 mt-0.5 block">৳ {{ stats.total_purchased.toLocaleString('bn-BD') }}</span>
                     </div>
                     <div class="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
                         <CreditCard class="w-5 h-5" />
@@ -171,7 +171,7 @@ const submitAdvance = () => {
                 <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
                     <div>
                         <span class="text-xs font-medium text-slate-400 block">{{ t('paid_amount', 'Total Paid / Vouchers') }}</span>
-                        <span class="text-2xl font-bold font-mono text-emerald-400 mt-0.5 block">৳ {{ stats.total_paid.toLocaleString() }}</span>
+                        <span class="text-2xl font-bold font-mono text-emerald-400 mt-0.5 block">৳ {{ stats.total_paid.toLocaleString('bn-BD') }}</span>
                     </div>
                     <div class="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
                         <Wallet class="w-5 h-5" />
@@ -229,11 +229,11 @@ const submitAdvance = () => {
                                     </div>
                                 </td>
                                 <td class="px-4 py-4 text-right">
-                                    <div class="font-mono text-slate-200">৳ {{ Number(supplier.total_purchased).toLocaleString() }}</div>
+                                    <div class="font-mono text-slate-200">৳ {{ Number(supplier.total_purchased).toLocaleString('bn-BD') }}</div>
                                     <div class="text-[11px] text-slate-500">{{ supplier.purchases_count }} bills</div>
                                 </td>
                                 <td class="px-4 py-4 text-right font-mono text-emerald-400">
-                                    ৳ {{ Number(supplier.total_paid).toLocaleString() }}
+                                    ৳ {{ Number(supplier.total_paid).toLocaleString('bn-BD') }}
                                 </td>
                                 <td class="px-4 py-4 text-right">
                                     <div
@@ -244,7 +244,7 @@ const submitAdvance = () => {
                                                 : 'bg-emerald-950/60 text-emerald-400 border border-emerald-800/40'
                                         ]"
                                     >
-                                        ৳ {{ Number(supplier.current_balance).toLocaleString() }}
+                                        ৳ {{ Number(supplier.current_balance).toLocaleString('bn-BD') }}
                                     </div>
                                 </td>
                                 <td class="px-4 py-4 text-center text-xs text-slate-400">
@@ -317,7 +317,7 @@ const submitAdvance = () => {
 
                 <div class="bg-rose-950/40 border-b border-rose-900/40 px-6 py-3 flex items-center justify-between">
                     <span class="text-xs font-medium text-rose-300">{{ t('current_due', 'Current Outstanding Due') }}:</span>
-                    <span class="text-lg font-bold text-rose-400 font-mono">৳ {{ Number(activeSupplier.current_balance).toLocaleString() }}</span>
+                    <span class="text-lg font-bold text-rose-400 font-mono">৳ {{ Number(activeSupplier.current_balance).toLocaleString('bn-BD') }}</span>
                 </div>
 
                 <form @submit.prevent="submitPayDue" class="p-6 space-y-4">
@@ -353,7 +353,7 @@ const submitAdvance = () => {
                             >
                                 <option value="">-- No Account Deduction --</option>
                                 <option v-for="acc in accounts" :key="acc.id" :value="acc.id">
-                                    {{ acc.name }} (৳ {{ Number(acc.current_balance).toLocaleString() }})
+                                    {{ acc.name }} (৳ {{ Number(acc.current_balance).toLocaleString('bn-BD') }})
                                 </option>
                             </select>
                         </div>
@@ -451,7 +451,7 @@ const submitAdvance = () => {
                                 class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-200 focus:outline-none focus:border-amber-500"
                             >
                                 <option v-for="acc in accounts" :key="acc.id" :value="acc.id">
-                                    {{ acc.name }} (৳ {{ Number(acc.current_balance).toLocaleString() }})
+                                    {{ acc.name }} (৳ {{ Number(acc.current_balance).toLocaleString('bn-BD') }})
                                 </option>
                             </select>
                         </div>

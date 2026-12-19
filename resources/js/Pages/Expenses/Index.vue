@@ -124,7 +124,7 @@ const submit = () => {
                             </td>
                             <td class="py-3 px-4 font-medium text-white">{{ e.payee || '-' }}</td>
                             <td class="py-3 px-4 text-right font-mono font-bold text-rose-400">
-                                ৳{{ Number(e.amount).toFixed(2) }}
+                                ৳{{ $bnNum(e.amount, 2) }}
                             </td>
                             <td class="py-3 px-4 text-slate-400">{{ e.payment_account?.name || 'Unlinked' }}</td>
                             <td class="py-3 px-4 text-slate-500 max-w-xs truncate">{{ e.notes || '-' }}</td>

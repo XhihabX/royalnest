@@ -164,7 +164,7 @@ const handleLogout = () => {
                         <component :is="item.icon" class="w-3.5 h-3.5" />
                         <span>{{ item.label }}</span>
                         <span v-if="item.badge" class="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-semibold bg-rose-500/15 text-rose-400">
-                            {{ item.badge }}
+                            {{ $bn(item.badge) }}
                         </span>
                     </Link>
 
@@ -183,7 +183,7 @@ const handleLogout = () => {
 
                         <div
                             v-if="showMoreDropdown"
-                            class="absolute right-0 mt-2 w-[540px] rounded-2xl bg-slate-900 border border-slate-800 shadow-lg p-4 grid grid-cols-3 gap-4 z-50"
+                            class="absolute right-0 mt-2 w-[540px] max-w-[calc(100vw-2rem)] rounded-2xl bg-slate-900 border border-slate-800 shadow-lg p-4 grid grid-cols-3 gap-4 z-50"
                         >
                             <div v-for="group in moreGroups" :key="group.title" class="space-y-1">
                                 <div class="text-[11px] font-semibold text-slate-400 px-2 pb-1">{{ group.title }}</div>
@@ -256,32 +256,32 @@ const handleLogout = () => {
         </main>
 
         <!-- Calm Flat Mobile Bottom Navigation (5 Essential Items) -->
-        <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-slate-900/95 backdrop-blur-sm border-t border-slate-800 print:hidden">
+        <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-slate-900/95 backdrop-blur-sm border-t border-slate-800 pb-[env(safe-area-inset-bottom)] print:hidden">
             <div class="grid grid-cols-5 h-16 max-w-lg mx-auto">
                 <Link
                     href="/"
-                    :class="['flex flex-col items-center justify-center gap-1 text-[11px] transition', isActive('/') ? 'text-white font-semibold' : 'text-slate-400']"
+                    :class="['flex flex-col items-center justify-center gap-1 text-[11px] transition', isActive('/') ? 'text-amber-400 font-semibold' : 'text-slate-400']"
                 >
                     <LayoutDashboard class="w-5 h-5" />
                     <span>হোম</span>
                 </Link>
                 <Link
                     href="/daily-costs"
-                    :class="['flex flex-col items-center justify-center gap-1 text-[11px] transition', isActive('/daily-costs') ? 'text-white font-semibold' : 'text-slate-400']"
+                    :class="['flex flex-col items-center justify-center gap-1 text-[11px] transition', isActive('/daily-costs') ? 'text-amber-400 font-semibold' : 'text-slate-400']"
                 >
                     <PlusCircle class="w-5 h-5" />
                     <span>এন্ট্রি</span>
                 </Link>
                 <Link
                     href="/calculator"
-                    :class="['flex flex-col items-center justify-center gap-1 text-[11px] transition', isActive('/calculator') ? 'text-white font-semibold' : 'text-slate-400']"
+                    :class="['flex flex-col items-center justify-center gap-1 text-[11px] transition', isActive('/calculator') ? 'text-amber-400 font-semibold' : 'text-slate-400']"
                 >
                     <Calculator class="w-5 h-5" />
                     <span>হিসাব</span>
                 </Link>
                 <Link
                     href="/reports/daily-summary"
-                    :class="['flex flex-col items-center justify-center gap-1 text-[11px] transition', isActive('/reports/daily-summary') ? 'text-white font-semibold' : 'text-slate-400']"
+                    :class="['flex flex-col items-center justify-center gap-1 text-[11px] transition', isActive('/reports/daily-summary') ? 'text-amber-400 font-semibold' : 'text-slate-400']"
                 >
                     <FileText class="w-5 h-5" />
                     <span>রিপোর্ট</span>

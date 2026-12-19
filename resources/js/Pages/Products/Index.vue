@@ -136,11 +136,11 @@ const submit = () => {
                                         :key="b.id" 
                                         class="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-950 border border-slate-800 text-amber-300"
                                     >
-                                        {{ b.remaining_quantity }} {{ p.base_unit }} @ ৳{{ Number(b.unit_cost).toFixed(2) }}
+                                        {{ b.remaining_quantity }} {{ p.base_unit }} @ ৳{{ $bnNum(b.unit_cost, 2) }}
                                     </span>
                                 </div>
                                 <span v-else class="text-slate-500 font-mono text-[11px]">
-                                    ৳{{ Number(p.cost_price).toFixed(2) }} / {{ p.base_unit }}
+                                    ৳{{ $bnNum(p.cost_price, 2) }} / {{ p.base_unit }}
                                 </span>
                             </td>
                             <td class="py-3 px-4 text-right font-mono font-bold text-slate-200">

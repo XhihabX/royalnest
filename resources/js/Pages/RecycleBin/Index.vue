@@ -198,7 +198,7 @@ const handlePurge = (type, id, name) => {
                         <div>
                             <span class="text-sm font-bold text-white">{{ s.company_name }}</span>
                             <p class="text-xs text-slate-400 mt-1">
-                                ফোন: {{ s.phone }} • বাকি: ৳{{ s.current_balance }}
+                                ফোন: {{ s.phone }} • বাকি: {{ $tk(s.current_balance) }}
                             </p>
                         </div>
 

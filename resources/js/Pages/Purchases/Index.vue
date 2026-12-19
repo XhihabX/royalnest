@@ -166,8 +166,8 @@ const submit = () => {
                                     {{ it.product?.name }} ({{ it.purchase_quantity }} {{ it.purchase_unit }}){{ i < p.items.length - 1 ? ', ' : '' }}
                                 </span>
                             </td>
-                            <td class="py-3 px-4 text-right font-mono font-bold text-white">৳{{ Number(p.total_amount).toFixed(2) }}</td>
-                            <td class="py-3 px-4 text-right font-mono text-emerald-400">৳{{ Number(p.paid_amount).toFixed(2) }}</td>
+                            <td class="py-3 px-4 text-right font-mono font-bold text-white">৳{{ $bnNum(p.total_amount, 2) }}</td>
+                            <td class="py-3 px-4 text-right font-mono text-emerald-400">৳{{ $bnNum(p.paid_amount, 2) }}</td>
                             <td class="py-3 px-4 text-center">
                                 <span 
                                     v-if="p.is_purchase_and_consume"

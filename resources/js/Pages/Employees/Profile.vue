@@ -170,7 +170,7 @@ const submitAdvance = () => {
                             <span class="capitalize">{{ profile.employee.salary_type }} Wage</span>
                             <span v-if="profile.held_salary_days > 0 || profile.held_salary_deposit > 0">
                                 •
-                                <span class="text-amber-400 font-medium">নিরাপত্তা জামানত: {{ profile.held_salary_days }} দিন (৳{{ profile.held_salary_deposit }})</span>
+                                <span class="text-amber-400 font-medium">নিরাপত্তা জামানত: {{ $bn(profile.held_salary_days) }} দিন ({{ $tk(profile.held_salary_deposit) }})</span>
                             </span>
                             <span>•</span>
                             <span>Phone: {{ isVisitor ? profile.employee.phone.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2') : profile.employee.phone }}</span>
@@ -235,31 +235,31 @@ const submitAdvance = () => {
             <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 sm:gap-4">
                 <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3 sm:p-4">
                     <span class="text-xs font-medium text-slate-400 block">Agreed Monthly Rate</span>
-                    <span class="text-lg sm:text-xl font-bold font-mono text-slate-200 mt-0.5 block">৳ {{ profile.agreed_salary.toLocaleString() }}</span>
+                    <span class="text-lg sm:text-xl font-bold font-mono text-slate-200 mt-0.5 block">৳ {{ profile.agreed_salary.toLocaleString('bn-BD') }}</span>
                     <span class="text-[10px] text-slate-500 capitalize">{{ profile.employee.salary_type }} wage basis</span>
                 </div>
 
                 <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3 sm:p-4">
                     <span class="text-xs font-medium text-amber-400 block">Accrued ({{ profile.current_month }})</span>
-                    <span class="text-lg sm:text-xl font-bold font-mono text-amber-400 mt-0.5 block">৳ {{ profile.accrued_salary.toLocaleString() }}</span>
-                    <span class="text-[10px] text-slate-500">Based on {{ profile.attendance_summary.present }} days present</span>
+                    <span class="text-lg sm:text-xl font-bold font-mono text-amber-400 mt-0.5 block">৳ {{ profile.accrued_salary.toLocaleString('bn-BD') }}</span>
+                    <span class="text-[10px] text-slate-500">{{ $bn(profile.attendance_summary.present) }} দিন উপস্থিতির ভিত্তিতে</span>
                 </div>
 
                 <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3 sm:p-4">
                     <span class="text-xs font-medium text-emerald-400 block">Paid in {{ profile.current_month }}</span>
-                    <span class="text-lg sm:text-xl font-bold font-mono text-emerald-400 mt-0.5 block">৳ {{ profile.paid_this_month.toLocaleString() }}</span>
+                    <span class="text-lg sm:text-xl font-bold font-mono text-emerald-400 mt-0.5 block">৳ {{ profile.paid_this_month.toLocaleString('bn-BD') }}</span>
                     <span class="text-[10px] text-slate-500">Net salary disbursed</span>
                 </div>
 
                 <div class="bg-slate-900/80 border border-amber-500/30 rounded-2xl p-3 sm:p-4 bg-amber-500/5">
                     <span class="text-xs font-medium text-amber-300 block">নিরাপত্তা জামানত (Held)</span>
-                    <span class="text-lg sm:text-xl font-bold font-mono text-amber-300 mt-0.5 block">৳ {{ (profile.held_salary_deposit || 0).toLocaleString() }}</span>
-                    <span class="text-[10px] text-slate-400">{{ profile.held_salary_days || 0 }} দিনের বেতন সংরক্ষিত</span>
+                    <span class="text-lg sm:text-xl font-bold font-mono text-amber-300 mt-0.5 block">৳ {{ (profile.held_salary_deposit || 0).toLocaleString('bn-BD') }}</span>
+                    <span class="text-[10px] text-slate-400">{{ $bn(profile.held_salary_days || 0) }} দিনের বেতন সংরক্ষিত</span>
                 </div>
 
                 <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3 sm:p-4 col-span-2 sm:col-span-1">
                     <span class="text-xs font-medium text-rose-400 block">Net Payable Salary</span>
-                    <span class="text-lg sm:text-xl font-bold font-mono text-rose-400 mt-0.5 block">৳ {{ profile.remaining_payable.toLocaleString() }}</span>
+                    <span class="text-lg sm:text-xl font-bold font-mono text-rose-400 mt-0.5 block">৳ {{ profile.remaining_payable.toLocaleString('bn-BD') }}</span>
                     <span class="text-[10px] text-slate-500">জামানত বাদে প্রদেয়</span>
                 </div>
             </div>
@@ -288,7 +288,7 @@ const submitAdvance = () => {
                     :class="['pb-3 text-sm font-semibold transition border-b-2 flex items-center gap-2', activeTab === 'advances' ? 'border-amber-500 text-amber-400' : 'border-transparent text-slate-400 hover:text-slate-200']"
                 >
                     <Send class="w-4 h-4" />
-                    <span>Advances Ledger (৳ {{ profile.outstanding_advances.toLocaleString() }})</span>
+                    <span>Advances Ledger (৳ {{ profile.outstanding_advances.toLocaleString('bn-BD') }})</span>
                 </button>
             </div>
 
@@ -317,7 +317,7 @@ const submitAdvance = () => {
                                 <td class="px-4 py-3 text-slate-300">{{ pay.account ? pay.account.name : 'Cash' }}</td>
                                 <td class="px-4 py-3 text-slate-400">{{ pay.notes || '—' }}</td>
                                 <td class="px-4 py-3 text-right font-mono font-bold text-emerald-400">
-                                    ৳ {{ Number(pay.amount).toLocaleString() }}
+                                    ৳ {{ Number(pay.amount).toLocaleString('bn-BD') }}
                                 </td>
                             </tr>
                             <tr v-if="!profile.salary_payments || profile.salary_payments.length === 0">
@@ -363,19 +363,19 @@ const submitAdvance = () => {
                 <div class="grid grid-cols-4 gap-3 bg-slate-900 border border-slate-800 rounded-2xl p-4">
                     <div class="text-center">
                         <span class="text-xs text-slate-400 block">Present (P)</span>
-                        <span class="text-lg font-bold text-emerald-400 font-mono">{{ profile.attendance_summary.present }}</span>
+                        <span class="text-lg font-bold text-emerald-400 font-mono">{{ $bn(profile.attendance_summary.present) }}</span>
                     </div>
                     <div class="text-center">
                         <span class="text-xs text-slate-400 block">Half Day (H)</span>
-                        <span class="text-lg font-bold text-amber-400 font-mono">{{ profile.attendance_summary.half_day }}</span>
+                        <span class="text-lg font-bold text-amber-400 font-mono">{{ $bn(profile.attendance_summary.half_day) }}</span>
                     </div>
                     <div class="text-center">
                         <span class="text-xs text-slate-400 block">Leave (L)</span>
-                        <span class="text-lg font-bold text-blue-400 font-mono">{{ profile.attendance_summary.leave }}</span>
+                        <span class="text-lg font-bold text-blue-400 font-mono">{{ $bn(profile.attendance_summary.leave) }}</span>
                     </div>
                     <div class="text-center">
                         <span class="text-xs text-slate-400 block">Absent (A)</span>
-                        <span class="text-lg font-bold text-rose-400 font-mono">{{ profile.attendance_summary.absent }}</span>
+                        <span class="text-lg font-bold text-rose-400 font-mono">{{ $bn(profile.attendance_summary.absent) }}</span>
                     </div>
                 </div>
 
@@ -421,7 +421,7 @@ const submitAdvance = () => {
                 <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
                     <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
                         <span class="text-sm font-semibold text-slate-200">Staff Advances & Deductions</span>
-                        <span class="text-xs font-mono text-rose-400 font-bold">Outstanding: ৳ {{ profile.outstanding_advances.toLocaleString() }}</span>
+                        <span class="text-xs font-mono text-rose-400 font-bold">Outstanding: ৳ {{ profile.outstanding_advances.toLocaleString('bn-BD') }}</span>
                     </div>
                     <table class="w-full text-left text-xs sm:text-sm text-slate-300">
                         <thead class="bg-slate-950/70 border-b border-slate-800 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
@@ -441,8 +441,8 @@ const submitAdvance = () => {
                                 <td class="px-4 py-3 font-mono font-bold text-amber-400">{{ adv.voucher_no }}</td>
                                 <td class="px-4 py-3 text-slate-300">{{ adv.reason || 'Staff Advance' }}</td>
                                 <td class="px-4 py-3 text-slate-400">{{ adv.account ? adv.account.name : 'Cash' }}</td>
-                                <td class="px-4 py-3 text-right font-mono font-semibold text-slate-200">৳ {{ Number(adv.amount).toLocaleString() }}</td>
-                                <td class="px-4 py-3 text-right font-mono font-bold text-rose-400">৳ {{ Number(adv.remaining_balance).toLocaleString() }}</td>
+                                <td class="px-4 py-3 text-right font-mono font-semibold text-slate-200">৳ {{ Number(adv.amount).toLocaleString('bn-BD') }}</td>
+                                <td class="px-4 py-3 text-right font-mono font-bold text-rose-400">৳ {{ Number(adv.remaining_balance).toLocaleString('bn-BD') }}</td>
                                 <td class="px-4 py-3 text-center">
                                     <span :class="['px-2 py-0.5 rounded text-[11px] font-semibold capitalize', adv.status === 'settled' ? 'bg-emerald-950/60 text-emerald-400' : 'bg-amber-950/60 text-amber-400']">
                                         {{ adv.status }}
@@ -494,13 +494,13 @@ const submitAdvance = () => {
                     <div>
                         <label class="block text-xs font-semibold text-slate-300 mb-1.5">Payment Account *</label>
                         <select v-model="paySalaryForm.payment_account_id" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
-                            <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }} (৳ {{ Number(acc.current_balance).toLocaleString() }})</option>
+                            <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }} (৳ {{ Number(acc.current_balance).toLocaleString('bn-BD') }})</option>
                         </select>
                     </div>
 
                     <div class="p-3 bg-slate-950 border border-slate-800 rounded-xl flex items-center justify-between text-xs">
                         <span class="text-slate-400">Net Cash Disbursed Outflow:</span>
-                        <span class="font-mono font-bold text-emerald-400 text-sm">৳ {{ Math.max(0, paySalaryForm.amount - (paySalaryForm.advance_deduction || 0)).toLocaleString() }}</span>
+                        <span class="font-mono font-bold text-emerald-400 text-sm">৳ {{ Math.max(0, paySalaryForm.amount - (paySalaryForm.advance_deduction || 0)).toLocaleString('bn-BD') }}</span>
                     </div>
 
                     <div>
@@ -537,7 +537,7 @@ const submitAdvance = () => {
                     <div>
                         <label class="block text-xs font-semibold text-slate-300 mb-1.5">Payment Account *</label>
                         <select v-model="advanceForm.payment_account_id" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
-                            <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }} (৳ {{ Number(acc.current_balance).toLocaleString() }})</option>
+                            <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }} (৳ {{ Number(acc.current_balance).toLocaleString('bn-BD') }})</option>
                         </select>
                     </div>
                     <div>

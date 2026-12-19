@@ -202,10 +202,10 @@ const combinedItems = computed(() => {
                         <span>Total Purchases</span>
                         <Truck class="w-4 h-4 text-emerald-400" />
                     </div>
-                    <p class="text-base sm:text-2xl font-bold text-white mt-1">৳{{ summary.total_purchases?.toLocaleString() || 0 }}</p>
+                    <p class="text-base sm:text-2xl font-bold text-white mt-1">৳{{ summary.total_purchases?.toLocaleString('bn-BD') || 0 }}</p>
                     <div class="text-[10px] sm:text-xs text-slate-400 mt-1 flex flex-wrap gap-x-2">
-                        <span class="text-emerald-400">Raw: ৳{{ summary.total_raw_materials?.toLocaleString() || 0 }}</span>
-                        <span class="text-blue-400">Pkg: ৳{{ summary.total_packaging?.toLocaleString() || 0 }}</span>
+                        <span class="text-emerald-400">Raw: ৳{{ summary.total_raw_materials?.toLocaleString('bn-BD') || 0 }}</span>
+                        <span class="text-blue-400">Pkg: ৳{{ summary.total_packaging?.toLocaleString('bn-BD') || 0 }}</span>
                     </div>
                 </div>
 
@@ -215,7 +215,7 @@ const combinedItems = computed(() => {
                         <span>Operating Expenses</span>
                         <Receipt class="w-4 h-4 text-amber-400" />
                     </div>
-                    <p class="text-base sm:text-2xl font-bold text-amber-400 mt-1">৳{{ summary.total_operating_expenses?.toLocaleString() || 0 }}</p>
+                    <p class="text-base sm:text-2xl font-bold text-amber-400 mt-1">৳{{ summary.total_operating_expenses?.toLocaleString('bn-BD') || 0 }}</p>
                     <p class="text-[10px] text-slate-400 mt-1">P&L Operating Cost</p>
                 </div>
 
@@ -225,7 +225,7 @@ const combinedItems = computed(() => {
                         <span>Supplier Due Paid</span>
                         <Building2 class="w-4 h-4 text-cyan-400" />
                     </div>
-                    <p class="text-base sm:text-2xl font-bold text-cyan-400 mt-1">৳{{ summary.total_supplier_payments?.toLocaleString() || 0 }}</p>
+                    <p class="text-base sm:text-2xl font-bold text-cyan-400 mt-1">৳{{ summary.total_supplier_payments?.toLocaleString('bn-BD') || 0 }}</p>
                     <p class="text-[10px] text-slate-400 mt-1">Payables Settlement</p>
                 </div>
 
@@ -235,11 +235,11 @@ const combinedItems = computed(() => {
                         <span>Total Account Outflow</span>
                         <ArrowDownRight class="w-4 h-4 text-rose-400" />
                     </div>
-                    <p class="text-base sm:text-2xl font-bold text-rose-400 mt-1">৳{{ (summary.total_account_outflows ?? summary.total_cash_outflows ?? 0).toLocaleString() }}</p>
+                    <p class="text-base sm:text-2xl font-bold text-rose-400 mt-1">৳{{ (summary.total_account_outflows ?? summary.total_cash_outflows ?? 0).toLocaleString('bn-BD') }}</p>
                     <div class="text-[10px] text-slate-400 mt-1 flex flex-wrap gap-x-2">
-                        <span class="text-rose-300">Cash: ৳{{ summary.actual_cash_outflows?.toLocaleString() || 0 }}</span>
-                        <span class="text-indigo-300">Bank/MFS: ৳{{ summary.digital_bank_outflows?.toLocaleString() || 0 }}</span>
-                        <span v-if="summary.unresolved_account_outflows > 0" class="text-amber-400 font-bold">Unlinked: ৳{{ summary.unresolved_account_outflows?.toLocaleString() }}</span>
+                        <span class="text-rose-300">Cash: ৳{{ summary.actual_cash_outflows?.toLocaleString('bn-BD') || 0 }}</span>
+                        <span class="text-indigo-300">Bank/MFS: ৳{{ summary.digital_bank_outflows?.toLocaleString('bn-BD') || 0 }}</span>
+                        <span v-if="summary.unresolved_account_outflows > 0" class="text-amber-400 font-bold">Unlinked: ৳{{ summary.unresolved_account_outflows?.toLocaleString('bn-BD') }}</span>
                     </div>
                 </div>
             </div>
@@ -394,7 +394,7 @@ const combinedItems = computed(() => {
                                 <td class="p-3 text-slate-300">{{ p.supplier_name }}</td>
                                 <td class="p-3 text-right font-medium text-slate-200">{{ p.quantity }} {{ p.unit }}</td>
                                 <td class="p-3 text-right text-slate-400">৳{{ p.unit_price }}</td>
-                                <td class="p-3 text-right font-bold text-amber-400 text-sm">৳{{ p.line_total.toLocaleString() }}</td>
+                                <td class="p-3 text-right font-bold text-amber-400 text-sm">৳{{ p.line_total.toLocaleString('bn-BD') }}</td>
                                 <td class="p-3 text-center">
                                     <span v-if="p.reversal_status === 'voided'" class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-rose-950/80 text-rose-300 border border-rose-800">
                                         বাতিল / Voided
@@ -431,7 +431,7 @@ const combinedItems = computed(() => {
                                 </div>
                                 <span class="text-xs text-slate-400">{{ p.supplier_name }} • <span class="font-mono">#{{ p.invoice_no }}</span></span>
                             </div>
-                            <span class="text-sm font-bold" :class="p.reversal_status === 'voided' ? 'text-slate-500 line-through' : 'text-amber-400'">৳{{ p.line_total.toLocaleString() }}</span>
+                            <span class="text-sm font-bold" :class="p.reversal_status === 'voided' ? 'text-slate-500 line-through' : 'text-amber-400'">৳{{ p.line_total.toLocaleString('bn-BD') }}</span>
                         </div>
                         <div class="flex items-center justify-between text-xs pt-1 border-t border-slate-800/80">
                             <span :class="[
@@ -494,7 +494,7 @@ const combinedItems = computed(() => {
                                     {{ o.account_name }}
                                 </td>
                                 <td class="p-3 text-right font-bold text-sm" :class="o.is_pnl_expense ? 'text-amber-400' : 'text-slate-200'">
-                                    ৳{{ o.amount.toLocaleString() }}
+                                    ৳{{ o.amount.toLocaleString('bn-BD') }}
                                 </td>
                                 <td class="p-3">
                                     <span v-if="o.reversal_status === 'voided'" class="text-[10px] text-rose-300 font-bold bg-rose-950/80 border border-rose-800 px-2 py-0.5 rounded">
@@ -531,7 +531,7 @@ const combinedItems = computed(() => {
                                 <span class="text-xs text-slate-400">{{ o.date }} • {{ o.account_name }}</span>
                             </div>
                             <span class="text-sm font-bold" :class="o.reversal_status === 'voided' ? 'text-slate-500 line-through' : (o.is_pnl_expense ? 'text-amber-400' : 'text-slate-100')">
-                                ৳{{ o.amount.toLocaleString() }}
+                                ৳{{ o.amount.toLocaleString('bn-BD') }}
                             </span>
                         </div>
                         <div class="flex items-center justify-between text-xs pt-1 border-t border-slate-800/80">
@@ -584,7 +584,7 @@ const combinedItems = computed(() => {
                         </div>
                         <div class="text-right">
                             <span class="text-xs sm:text-sm font-bold" :class="item.reversalStatus === 'voided' ? 'text-slate-500 line-through' : 'text-amber-400'">
-                                ৳{{ item.amount.toLocaleString() }}
+                                ৳{{ item.amount.toLocaleString('bn-BD') }}
                             </span>
                         </div>
                     </div>

@@ -156,7 +156,7 @@ const submit = () => {
                                 </span>
                             </td>
                             <td class="py-3 px-4 text-right font-mono font-bold text-amber-300">
-                                ৳{{ Number(c.total_cost).toFixed(2) }}
+                                ৳{{ $bnNum(c.total_cost, 2) }}
                             </td>
                             <td class="py-3 px-4 text-slate-400">{{ c.creator?.name }}</td>
                             <td class="py-3 px-4 text-slate-500">{{ c.notes || '-' }}</td>

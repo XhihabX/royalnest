@@ -397,7 +397,7 @@ const hasAnyEntry = computed(() =>
             <div v-if="queue.length" class="bg-slate-900 border border-amber-500/40 rounded-2xl p-4 sm:p-5 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-800">
                     <div>
-                        <h2 class="text-sm font-bold text-white">একসাথে সেভের তালিকা ({{ queue.length }}টি)</h2>
+                        <h2 class="text-sm font-bold text-white">একসাথে সেভের তালিকা ({{ $bn(queue.length) }}টি)</h2>
                         <p class="text-[11px] text-slate-400">সব ঠিক থাকলে “সব সেভ করুন” চাপুন</p>
                     </div>
                     <button
@@ -407,7 +407,7 @@ const hasAnyEntry = computed(() =>
                         class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                         <CheckCircle2 class="w-4 h-4" />
-                        <span>{{ bulkSaving ? 'সেভ হচ্ছে...' : `সব সেভ করুন (${queue.length}টি) — ${fmt(queueTotal)}` }}</span>
+                        <span>{{ bulkSaving ? 'সেভ হচ্ছে...' : `সব সেভ করুন (${$bn(queue.length)}টি) — ${fmt(queueTotal)}` }}</span>
                     </button>
                 </div>
                 <div class="divide-y divide-slate-800/70 max-h-56 overflow-y-auto text-xs">
@@ -415,7 +415,7 @@ const hasAnyEntry = computed(() =>
                         <div class="flex items-center gap-2 min-w-0">
                             <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 text-[10px] font-semibold shrink-0">{{ typeLabel(item.transaction_type) }}</span>
                             <span class="text-white font-medium truncate">
-                                {{ item.name }}<span v-if="item.transaction_type === 'purchase'" class="text-slate-400"> ({{ item.quantity }} {{ item.unit }})</span>
+                                {{ item.name }}<span v-if="item.transaction_type === 'purchase'" class="text-slate-400"> ({{ $bnNum(item.quantity) }} {{ item.unit }})</span>
                             </span>
                             <button
                                 v-if="item.transaction_type === 'purchase'"
@@ -474,7 +474,7 @@ const hasAnyEntry = computed(() =>
                                 <select v-model="form.product_id" @change="onProductChange" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500">
                                     <option value="" disabled>পণ্য নির্বাচন করুন...</option>
                                     <option v-for="p in products" :key="p.id" :value="p.id">
-                                        {{ p.name }} ({{ Number(p.current_stock || 0) }} {{ p.base_unit }} • ৳{{ Number(p.cost_price || 0) }})
+                                        {{ p.name }} ({{ $bnNum(p.current_stock || 0) }} {{ p.base_unit }} • {{ $tk(p.cost_price || 0) }})
                                     </option>
                                 </select>
                             </div>
@@ -549,7 +549,7 @@ const hasAnyEntry = computed(() =>
                                     <label class="block text-xs font-medium text-slate-300 mb-1.5">মহাজন</label>
                                     <select v-model="form.supplier_id" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white">
                                         <option value="" disabled>মহাজন বাছুন...</option>
-                                        <option v-for="s in suppliers" :key="s.id" :value="s.id">{{ s.name }} (বাকি ৳{{ Number(s.current_balance || 0) }})</option>
+                                        <option v-for="s in suppliers" :key="s.id" :value="s.id">{{ s.name }} (বাকি {{ $tk(s.current_balance || 0) }})</option>
                                     </select>
                                 </div>
                                 <div>
@@ -571,7 +571,7 @@ const hasAnyEntry = computed(() =>
                                     <label class="block text-xs font-medium text-slate-300 mb-1.5">স্টাফ</label>
                                     <select v-model="form.employee_id" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white">
                                         <option value="" disabled>স্টাফ বাছুন...</option>
-                                        <option v-for="emp in employees" :key="emp.id" :value="emp.id">{{ emp.name }} (পাবে ৳{{ Number(emp.unpaid_payable || 0) }})</option>
+                                        <option v-for="emp in employees" :key="emp.id" :value="emp.id">{{ emp.name }} (পাবে {{ $tk(emp.unpaid_payable || 0) }})</option>
                                     </select>
                                 </div>
                                 <div>
@@ -664,10 +664,10 @@ const hasAnyEntry = computed(() =>
                     <div v-else class="p-4 space-y-3">
                         <div class="flex flex-wrap gap-1.5 text-[11px]">
                             <button type="button" @click="bucketFilter = 'all'" :class="['px-2.5 py-1 rounded-full border cursor-pointer', bucketFilter === 'all' ? 'bg-slate-800 text-white border-slate-700 font-semibold' : 'border-slate-800 text-slate-400']">সব</button>
-                            <button type="button" @click="bucketFilter = 'cash'" :class="['px-2.5 py-1 rounded-full border cursor-pointer', bucketFilter === 'cash' ? 'bg-emerald-950 text-emerald-300 border-emerald-800 font-semibold' : 'border-slate-800 text-slate-400']">নগদ ({{ cashPurchases.length }})</button>
-                            <button type="button" @click="bucketFilter = 'due'" :class="['px-2.5 py-1 rounded-full border cursor-pointer', bucketFilter === 'due' ? 'bg-rose-950 text-rose-300 border-rose-800 font-semibold' : 'border-slate-800 text-slate-400']">বাকি ({{ duePurchases.length }})</button>
-                            <button type="button" @click="bucketFilter = 'old_due'" :class="['px-2.5 py-1 rounded-full border cursor-pointer', bucketFilter === 'old_due' ? 'bg-blue-950 text-blue-300 border-blue-800 font-semibold' : 'border-slate-800 text-slate-400']">বিল শোধ ({{ recentSupplierPayments.length }})</button>
-                            <button type="button" @click="bucketFilter = 'other'" :class="['px-2.5 py-1 rounded-full border cursor-pointer', bucketFilter === 'other' ? 'bg-slate-800 text-white border-slate-700 font-semibold' : 'border-slate-800 text-slate-400']">খরচ ও স্টাফ ({{ recentExpenses.length + recentSalaryPayments.length + recentAdvances.length }})</button>
+                            <button type="button" @click="bucketFilter = 'cash'" :class="['px-2.5 py-1 rounded-full border cursor-pointer', bucketFilter === 'cash' ? 'bg-emerald-950 text-emerald-300 border-emerald-800 font-semibold' : 'border-slate-800 text-slate-400']">নগদ ({{ $bn(cashPurchases.length) }})</button>
+                            <button type="button" @click="bucketFilter = 'due'" :class="['px-2.5 py-1 rounded-full border cursor-pointer', bucketFilter === 'due' ? 'bg-rose-950 text-rose-300 border-rose-800 font-semibold' : 'border-slate-800 text-slate-400']">বাকি ({{ $bn(duePurchases.length) }})</button>
+                            <button type="button" @click="bucketFilter = 'old_due'" :class="['px-2.5 py-1 rounded-full border cursor-pointer', bucketFilter === 'old_due' ? 'bg-blue-950 text-blue-300 border-blue-800 font-semibold' : 'border-slate-800 text-slate-400']">বিল শোধ ({{ $bn(recentSupplierPayments.length) }})</button>
+                            <button type="button" @click="bucketFilter = 'other'" :class="['px-2.5 py-1 rounded-full border cursor-pointer', bucketFilter === 'other' ? 'bg-slate-800 text-white border-slate-700 font-semibold' : 'border-slate-800 text-slate-400']">খরচ ও স্টাফ ({{ $bn(recentExpenses.length + recentSalaryPayments.length + recentAdvances.length) }})</button>
                         </div>
 
                         <div class="space-y-2.5 max-h-[420px] overflow-y-auto text-xs">
@@ -675,7 +675,7 @@ const hasAnyEntry = computed(() =>
                                 <div class="text-[11px] font-semibold text-emerald-400">১. নগদে কেনা</div>
                                 <div v-for="p in cashPurchases" :key="'cp-' + p.id" class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex justify-between gap-2">
                                     <div class="min-w-0">
-                                        <div class="font-medium text-white truncate">{{ p.items?.map(i => `${i.product?.name} (${Number(i.purchase_quantity)} ${i.purchase_unit})`).join(', ') || p.supplier?.name }}</div>
+                                        <div class="font-medium text-white truncate">{{ p.items?.map(i => `${i.product?.name} (${$bnNum(i.purchase_quantity)} ${i.purchase_unit})`).join(', ') || p.supplier?.name }}</div>
                                         <button v-if="p.reversal_status !== 'voided'" type="button" @click="voidPurchase(p)" class="text-[10px] text-rose-400 hover:underline cursor-pointer">বাতিল</button>
                                         <span v-else class="text-[10px] text-rose-400">বাতিলকৃত</span>
                                     </div>

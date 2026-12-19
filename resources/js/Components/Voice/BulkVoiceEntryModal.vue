@@ -320,7 +320,7 @@ const confirmSaveNow = () => {
                 <!-- Separate Accumulated Items List -->
                 <div class="space-y-2.5 pt-3 border-t border-slate-800">
                     <div class="flex items-center justify-between">
-                        <span class="text-xs font-semibold text-white">তৈরি হওয়া লিস্ট ({{ parsedRows.length }}টি)</span>
+                        <span class="text-xs font-semibold text-white">তৈরি হওয়া লিস্ট ({{ $bn(parsedRows.length) }}টি)</span>
                         <div class="flex items-center gap-3">
                             <button v-if="parsedRows.length" type="button" @click="clearList" class="text-[11px] text-slate-400 hover:text-rose-400 inline-flex items-center gap-1 cursor-pointer">
                                 <RotateCcw class="w-3 h-3" /> সব মুছুন
@@ -334,7 +334,7 @@ const confirmSaveNow = () => {
                     <div v-if="parsedRows.length" class="space-y-2">
                         <div v-for="(row, idx) in parsedRows" :key="row.uid" class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2 text-xs">
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="w-5 h-5 rounded-full bg-slate-800 text-slate-300 text-[10px] font-bold flex items-center justify-center shrink-0">{{ idx + 1 }}</span>
+                                <span class="w-5 h-5 rounded-full bg-slate-800 text-slate-300 text-[10px] font-bold flex items-center justify-center shrink-0">{{ $bn(idx + 1) }}</span>
 
                                 <select v-model="row.transaction_type" class="bg-slate-900 border border-slate-800 rounded-lg px-2 py-1.5 text-white font-medium">
                                     <option value="purchase">বাজার (স্টক)</option>
@@ -398,7 +398,7 @@ const confirmSaveNow = () => {
             <!-- Footer -->
             <div class="px-5 py-3.5 border-t border-slate-800 bg-slate-950/60 flex flex-wrap items-center justify-between gap-2">
                 <div class="text-xs text-slate-300">
-                    মোট <strong class="text-white">{{ validRows.length }}টি</strong> • <strong class="text-white tabular-nums">{{ fmt(totalPreview) }}</strong>
+                    মোট <strong class="text-white">{{ $bn(validRows.length) }}টি</strong> • <strong class="text-white tabular-nums">{{ fmt(totalPreview) }}</strong>
                 </div>
                 <div class="flex items-center gap-2">
                     <button

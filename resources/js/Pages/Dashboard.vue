@@ -98,7 +98,7 @@ const changeDate = (newDate) => {
             >
                 <span class="flex items-center gap-2">
                     <AlertCircle class="w-4 h-4 shrink-0" />
-                    <span>আজ <strong>{{ staffStats.attendance.unmarked }}</strong> জন স্টাফের হাজিরা দেওয়া বাকি আছে</span>
+                    <span>আজ <strong>{{ $bn(staffStats.attendance.unmarked) }}</strong> জন স্টাফের হাজিরা দেওয়া বাকি আছে</span>
                 </span>
                 <span class="font-semibold flex items-center gap-1 shrink-0">
                     হাজিরা দিন <ArrowRight class="w-3.5 h-3.5" />
@@ -165,7 +165,7 @@ const changeDate = (newDate) => {
                         </div>
                         <div class="text-right shrink-0">
                             <div class="text-base sm:text-lg font-bold text-white tabular-nums">{{ fmt(overview.cash_outflows_total) }}</div>
-                            <div class="text-[11px] text-slate-400">{{ overview.cash_outflow_items?.length || 0 }}টি আইটেম</div>
+                            <div class="text-[11px] text-slate-400">{{ $bn(overview.cash_outflow_items?.length || 0) }}টি আইটেম</div>
                         </div>
                     </div>
 
@@ -178,7 +178,7 @@ const changeDate = (newDate) => {
                         </div>
                         <p v-else class="py-8 text-center text-xs text-slate-400">আজ এখনো ক্যাশ থেকে কোনো টাকা বের হয়নি।</p>
                         <div v-if="extraCashCount > 0" class="pt-2 text-xs text-slate-400 text-center">
-                            + আরও {{ extraCashCount }}টি এন্ট্রি
+                            + আরও {{ $bn(extraCashCount) }}টি এন্ট্রি
                         </div>
                     </div>
 
@@ -238,7 +238,7 @@ const changeDate = (newDate) => {
                         <CalendarCheck class="w-5 h-5 text-slate-400" />
                         <div>
                             <div class="text-xs sm:text-sm font-semibold text-white">আজকের হাজিরা</div>
-                            <div class="text-[11px] text-slate-400">উপস্থিত {{ staffStats.attendance?.present || 0 }} / {{ staffStats.attendance?.total_active || 0 }}</div>
+                            <div class="text-[11px] text-slate-400">উপস্থিত {{ $bn(staffStats.attendance?.present || 0) }} / {{ $bn(staffStats.attendance?.total_active || 0) }}</div>
                         </div>
                     </div>
                     <ArrowRight class="w-4 h-4 text-slate-400" />
@@ -250,7 +250,7 @@ const changeDate = (newDate) => {
                         <div>
                             <div class="text-xs sm:text-sm font-semibold text-white">স্টক ও মালপত্র</div>
                             <div class="text-[11px]" :class="lowStockProducts.length ? 'text-rose-400' : 'text-slate-400'">
-                                {{ lowStockProducts.length ? lowStockProducts.length + 'টি পণ্য কমে গেছে' : 'সব স্টক ঠিক আছে' }}
+                                {{ lowStockProducts.length ? $bn(lowStockProducts.length) + 'টি পণ্য কমে গেছে' : 'সব স্টক ঠিক আছে' }}
                             </div>
                         </div>
                     </div>

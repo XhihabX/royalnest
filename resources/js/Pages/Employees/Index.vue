@@ -316,7 +316,7 @@ const getShiftLabel = (val) => {
                 <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 flex items-center justify-between">
                     <div>
                         <span class="text-xs font-medium text-slate-400 block">চালু স্টাফ</span>
-                        <span class="text-xl sm:text-2xl font-black font-mono text-emerald-400 mt-0.5 block">{{ stats.active_staff }} জন</span>
+                        <span class="text-xl sm:text-2xl font-black font-mono text-emerald-400 mt-0.5 block">{{ $bn(stats.active_staff) }} জন</span>
                     </div>
                     <div class="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
                         <CheckCircle2 class="w-5 h-5" />
@@ -326,7 +326,7 @@ const getShiftLabel = (val) => {
                 <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 flex items-center justify-between">
                     <div>
                         <span class="text-xs font-medium text-amber-400 block">আজ হাজিরা বাকি</span>
-                        <span class="text-xl sm:text-2xl font-black font-mono text-amber-400 mt-0.5 block">{{ stats.unmarked_today }} টি</span>
+                        <span class="text-xl sm:text-2xl font-black font-mono text-amber-400 mt-0.5 block">{{ $bn(stats.unmarked_today) }} টি</span>
                     </div>
                     <div class="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
                         <Clock class="w-5 h-5" />
@@ -336,7 +336,7 @@ const getShiftLabel = (val) => {
                 <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 flex items-center justify-between">
                     <div>
                         <span class="text-xs font-medium text-rose-400 block">এই মাসে বাকি বেতন</span>
-                        <span class="text-xl sm:text-2xl font-black font-mono text-rose-400 mt-0.5 block">৳ {{ Number(payrollSummary?.totals?.total_due || 0).toLocaleString() }}</span>
+                        <span class="text-xl sm:text-2xl font-black font-mono text-rose-400 mt-0.5 block">৳ {{ Number(payrollSummary?.totals?.total_due || 0).toLocaleString('bn-BD') }}</span>
                     </div>
                     <div class="w-9 h-9 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400">
                         <DollarSign class="w-5 h-5" />
@@ -346,7 +346,7 @@ const getShiftLabel = (val) => {
                 <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 flex items-center justify-between">
                     <div>
                         <span class="text-xs font-medium text-amber-300 block">মোট অ্যাডভান্স বাকি</span>
-                        <span class="text-xl sm:text-2xl font-black font-mono text-amber-300 mt-0.5 block">৳ {{ Number(stats.total_advances || 0).toLocaleString() }}</span>
+                        <span class="text-xl sm:text-2xl font-black font-mono text-amber-300 mt-0.5 block">৳ {{ Number(stats.total_advances || 0).toLocaleString('bn-BD') }}</span>
                     </div>
                     <div class="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
                         <Send class="w-5 h-5" />
@@ -435,7 +435,7 @@ const getShiftLabel = (val) => {
                     <div class="flex items-center gap-2">
                         <AlertCircle class="w-5 h-5 text-amber-400 shrink-0" />
                         <h3 class="text-xs sm:text-sm font-bold text-amber-200">
-                            আজ ({{ currentDate }}) {{ missingAlerts.length }}টি শিফটের হাজিরা বাকি আছে
+                            আজ ({{ currentDate }}) {{ $bn(missingAlerts.length) }}টি শিফটের হাজিরা বাকি আছে
                         </h3>
                     </div>
                     <Link href="/employees/attendance/bulk" class="text-xs font-bold text-amber-400 hover:underline flex items-center gap-1">
@@ -525,23 +525,23 @@ const getShiftLabel = (val) => {
                                             {{ getShiftLabel(emp.assigned_shift) }}
                                         </span>
                                         <span v-if="emp.held_salary_days > 0" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] bg-slate-950 text-amber-400 border border-amber-500/30">
-                                            <Lock class="w-2.5 h-2.5" /> {{ emp.held_salary_days }} দিন হোল্ড
+                                            <Lock class="w-2.5 h-2.5" /> {{ $bn(emp.held_salary_days) }} দিন হোল্ড
                                         </span>
                                     </div>
                                 </td>
 
                                 <td class="px-3 py-3.5 text-right">
                                     <div class="font-mono font-bold text-white text-sm">
-                                        ৳{{ Number(emp.agreed_salary).toLocaleString() }}
+                                        ৳{{ Number(emp.agreed_salary).toLocaleString('bn-BD') }}
                                         <span class="text-[10px] text-slate-400 font-normal">/{{ emp.salary_type === 'daily' ? 'দিন' : 'মাস' }}</span>
                                     </div>
                                     <div v-if="payrollByEmpId[emp.id]" class="text-[11px] font-mono mt-1 space-y-0.5">
                                         <div class="text-slate-400">
-                                            কাজ: <strong class="text-emerald-400">{{ payrollByEmpId[emp.id].effective_days }} দিন</strong> •
-                                            পেয়েছে: <strong class="text-emerald-300">৳{{ payrollByEmpId[emp.id].paid_this_month.toLocaleString() }}</strong>
+                                            কাজ: <strong class="text-emerald-400">{{ $bnNum(payrollByEmpId[emp.id].effective_days) }} দিন</strong> •
+                                            পেয়েছে: <strong class="text-emerald-300">৳{{ payrollByEmpId[emp.id].paid_this_month.toLocaleString('bn-BD') }}</strong>
                                         </div>
                                         <div :class="payrollByEmpId[emp.id].remaining_due > 0 ? 'text-rose-400 font-bold' : 'text-emerald-400'">
-                                            বাকি: ৳{{ payrollByEmpId[emp.id].remaining_due.toLocaleString() }}
+                                            বাকি: ৳{{ payrollByEmpId[emp.id].remaining_due.toLocaleString('bn-BD') }}
                                         </div>
                                     </div>
                                 </td>

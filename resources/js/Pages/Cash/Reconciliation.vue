@@ -281,7 +281,7 @@ const syncToDailySales = () => {
                                         @click="form.opening_cash = data.yesterday_closing_cash"
                                         class="text-amber-400 hover:underline font-mono text-xs"
                                     >
-                                        ৳{{ Number(data.yesterday_closing_cash).toFixed(2) }} ({{ t('use', 'Use') }})
+                                        ৳{{ $bnNum(data.yesterday_closing_cash, 2) }} ({{ t('use', 'Use') }})
                                     </button>
                                 </p>
                             </div>
@@ -328,7 +328,7 @@ const syncToDailySales = () => {
                                     </button>
                                 </div>
                                 <div class="text-xl font-bold font-mono text-rose-400">
-                                    ৳{{ Number(form.today_cash_payments).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
+                                    ৳{{ Number(form.today_cash_payments).toLocaleString('bn-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
                                 </div>
                                 <div class="text-[10px] text-slate-500 mt-0.5">
                                     {{ t('cash_expenses_purchases_salaries', 'Purchases, expenses & salaries from cash') }}
@@ -345,7 +345,7 @@ const syncToDailySales = () => {
                                             <span class="text-slate-200 font-medium">{{ item.description }}</span>
                                             <span class="text-[10px] text-slate-500 block">{{ item.time }}</span>
                                         </div>
-                                        <span class="font-mono text-rose-400 font-semibold shrink-0">৳{{ Number(item.amount).toFixed(2) }}</span>
+                                        <span class="font-mono text-rose-400 font-semibold shrink-0">৳{{ $bnNum(item.amount, 2) }}</span>
                                     </div>
                                     <div v-if="!data.payments_breakdown?.length" class="text-xs text-slate-500 text-center py-2">
                                         {{ t('no_cash_payments_today', 'No cash payments recorded today.') }}
@@ -370,7 +370,7 @@ const syncToDailySales = () => {
                                     </button>
                                 </div>
                                 <div class="text-xl font-bold font-mono text-emerald-400">
-                                    ৳{{ Number(form.other_cash_receipts).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
+                                    ৳{{ Number(form.other_cash_receipts).toLocaleString('bn-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
                                 </div>
                                 <div class="text-[10px] text-slate-500 mt-0.5">
                                     {{ t('capital_transfers_non_sales', 'Transfers-in or owner capital (non-sales)') }}
@@ -387,7 +387,7 @@ const syncToDailySales = () => {
                                             <span class="text-slate-200 font-medium">{{ item.description }}</span>
                                             <span class="text-[10px] text-slate-500 block">{{ item.time }}</span>
                                         </div>
-                                        <span class="font-mono text-emerald-400 font-semibold shrink-0">৳{{ Number(item.amount).toFixed(2) }}</span>
+                                        <span class="font-mono text-emerald-400 font-semibold shrink-0">৳{{ $bnNum(item.amount, 2) }}</span>
                                     </div>
                                     <div v-if="!data.receipts_breakdown?.length" class="text-xs text-slate-500 text-center py-2">
                                         {{ t('no_other_receipts_today', 'No other cash receipts today.') }}
@@ -458,7 +458,7 @@ const syncToDailySales = () => {
                         <div class="my-4">
                             <div v-if="liveEstimatedCashSales !== null" class="flex items-baseline gap-2">
                                 <span class="text-4xl font-extrabold font-mono text-white tracking-tight">
-                                    ৳{{ Number(liveEstimatedCashSales).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
+                                    ৳{{ Number(liveEstimatedCashSales).toLocaleString('bn-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
                                 </span>
                             </div>
                             <div v-else class="text-2xl font-bold text-slate-500 italic py-1">
@@ -474,7 +474,7 @@ const syncToDailySales = () => {
                         <div class="pt-4 border-t border-slate-800 space-y-2 text-xs">
                             <div class="flex items-center justify-between text-slate-400">
                                 <span>{{ t('recorded_non_cash_sales', 'Recorded Digital / Non-Cash Sales') }}:</span>
-                                <span class="font-mono font-semibold text-slate-200">৳{{ Number(form.recorded_non_cash_sales).toFixed(2) }}</span>
+                                <span class="font-mono font-semibold text-slate-200">৳{{ $bnNum(form.recorded_non_cash_sales, 2) }}</span>
                             </div>
                             <div class="flex items-center justify-between text-slate-300 font-medium">
                                 <span>{{ t('estimated_total_sales', 'Estimated Total Daily Sales') }}:</span>
@@ -488,7 +488,7 @@ const syncToDailySales = () => {
                         <div class="mt-4 p-3 bg-slate-950/80 rounded-xl border border-slate-800 text-xs space-y-1.5">
                             <div class="flex items-center justify-between text-slate-400">
                                 <span>{{ t('entered_pos_cash_sales', 'Entered POS Cash Sales') }}:</span>
-                                <span class="font-mono font-semibold text-slate-200">৳{{ Number(data.today_recorded_cash_sales).toFixed(2) }}</span>
+                                <span class="font-mono font-semibold text-slate-200">৳{{ $bnNum(data.today_recorded_cash_sales, 2) }}</span>
                             </div>
                             <div class="flex items-center justify-between">
                                 <span class="text-slate-400">{{ t('reconciliation_variance', 'Reconciliation Variance') }}:</span>
@@ -499,7 +499,7 @@ const syncToDailySales = () => {
                                         varianceWithRecordedCash === 0 ? 'text-emerald-400' : (varianceWithRecordedCash > 0 ? 'text-amber-400' : 'text-rose-400')
                                     ]"
                                 >
-                                    {{ varianceWithRecordedCash > 0 ? '+' : '' }}৳{{ Number(varianceWithRecordedCash).toFixed(2) }}
+                                    {{ varianceWithRecordedCash > 0 ? '+' : '' }}৳{{ $bnNum(varianceWithRecordedCash, 2) }}
                                 </span>
                                 <span v-else class="text-slate-500">—</span>
                             </div>

@@ -618,7 +618,7 @@ const statusColors = {
                                 <span class="text-slate-500 ml-2">({{ prod.purchase_unit }})</span>
                             </div>
                             <div class="flex items-center gap-3">
-                                <span class="font-mono font-bold text-amber-400">৳ {{ Number(prod.unit_price).toLocaleString() }}</span>
+                                <span class="font-mono font-bold text-amber-400">৳ {{ Number(prod.unit_price).toLocaleString('bn-BD') }}</span>
                                 <button type="button" @click="deleteProduct(prod.id)" class="text-slate-500 hover:text-rose-400">
                                     <Trash2 class="w-3.5 h-3.5" />
                                 </button>

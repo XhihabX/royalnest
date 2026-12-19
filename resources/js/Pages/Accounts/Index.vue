@@ -169,7 +169,7 @@ const submitAdjust = () => {
                 </div>
                 <h3 class="text-base font-bold text-white mb-2">{{ acc.name }}</h3>
                 <div class="text-2xl font-black font-mono text-emerald-400 mb-2">
-                    ৳{{ Number(acc.current_balance).toLocaleString('en-US', { minimumFractionDigits: 2 }) }}
+                    ৳{{ Number(acc.current_balance).toLocaleString('bn-BD', { minimumFractionDigits: 2 }) }}
                 </div>
                 <div class="text-[11px] text-slate-500 flex justify-between border-t border-slate-800/80 pt-2 font-mono">
                     <span>Opening: ৳{{ acc.opening_balance }}</span>
@@ -215,7 +215,7 @@ const submitAdjust = () => {
                                 class="py-3 px-4 text-right font-mono font-bold"
                                 :class="t.type === 'deposit' || t.type === 'transfer_in' ? 'text-emerald-400' : 'text-rose-400'"
                             >
-                                {{ t.type === 'deposit' || t.type === 'transfer_in' ? '+' : '-' }}৳{{ Number(t.amount).toFixed(2) }}
+                                {{ t.type === 'deposit' || t.type === 'transfer_in' ? '+' : '-' }}৳{{ $bnNum(t.amount, 2) }}
                             </td>
                             <td class="py-3 px-4 text-slate-300">{{ t.related_account?.name || '-' }}</td>
                             <td class="py-3 px-4 text-slate-500 max-w-xs truncate">{{ t.notes || '-' }}</td>

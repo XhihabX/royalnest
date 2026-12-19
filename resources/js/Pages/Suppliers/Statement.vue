@@ -138,22 +138,22 @@ const submitPayDue = () => {
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 print:grid-cols-4">
                 <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 print:border-gray-300 print:bg-white print:text-black">
                     <span class="text-xs font-medium text-slate-400 print:text-gray-600 block">{{ t('opening_balance', 'Opening Due') }}</span>
-                    <span class="text-xl font-bold font-mono text-slate-200 print:text-black mt-0.5 block">৳ {{ Number(statement.opening_balance).toLocaleString() }}</span>
+                    <span class="text-xl font-bold font-mono text-slate-200 print:text-black mt-0.5 block">৳ {{ Number(statement.opening_balance).toLocaleString('bn-BD') }}</span>
                 </div>
 
                 <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 print:border-gray-300 print:bg-white print:text-black">
                     <span class="text-xs font-medium text-slate-400 print:text-gray-600 block">{{ t('total_purchased', 'Total Bills') }}</span>
-                    <span class="text-xl font-bold font-mono text-amber-400 print:text-black mt-0.5 block">৳ {{ Number(statement.total_purchased).toLocaleString() }}</span>
+                    <span class="text-xl font-bold font-mono text-amber-400 print:text-black mt-0.5 block">৳ {{ Number(statement.total_purchased).toLocaleString('bn-BD') }}</span>
                 </div>
 
                 <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 print:border-gray-300 print:bg-white print:text-black">
                     <span class="text-xs font-medium text-slate-400 print:text-gray-600 block">{{ t('paid_amount', 'Total Paid') }}</span>
-                    <span class="text-xl font-bold font-mono text-emerald-400 print:text-black mt-0.5 block">৳ {{ Number(statement.total_paid).toLocaleString() }}</span>
+                    <span class="text-xl font-bold font-mono text-emerald-400 print:text-black mt-0.5 block">৳ {{ Number(statement.total_paid).toLocaleString('bn-BD') }}</span>
                 </div>
 
                 <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 print:border-gray-300 print:bg-white print:text-black">
                     <span class="text-xs font-medium text-rose-400 print:text-gray-600 block">{{ t('current_due', 'Net Outstanding Due') }}</span>
-                    <span class="text-xl font-bold font-mono text-rose-400 print:text-red-700 mt-0.5 block">৳ {{ Number(statement.current_balance).toLocaleString() }}</span>
+                    <span class="text-xl font-bold font-mono text-rose-400 print:text-red-700 mt-0.5 block">৳ {{ Number(statement.current_balance).toLocaleString('bn-BD') }}</span>
                 </div>
             </div>
 
@@ -220,7 +220,7 @@ const submitPayDue = () => {
                                 <td class="px-4 py-3 text-right font-mono">—</td>
                                 <td class="px-4 py-3 text-right font-mono">—</td>
                                 <td class="px-4 py-3 text-right font-mono font-bold text-slate-200 print:text-black">
-                                    ৳ {{ Number(statement.opening_balance).toLocaleString() }}
+                                    ৳ {{ Number(statement.opening_balance).toLocaleString('bn-BD') }}
                                 </td>
                             </tr>
 
@@ -252,13 +252,13 @@ const submitPayDue = () => {
                                     <div class="text-slate-200 print:text-black">{{ row.description }}</div>
                                 </td>
                                 <td class="px-4 py-3.5 text-right font-mono text-slate-200 print:text-black">
-                                    {{ row.bill_amount > 0 ? '৳ ' + Number(row.bill_amount).toLocaleString() : '—' }}
+                                    {{ row.bill_amount > 0 ? '৳ ' + Number(row.bill_amount).toLocaleString('bn-BD') : '—' }}
                                 </td>
                                 <td class="px-4 py-3.5 text-right font-mono text-emerald-400 print:text-emerald-700 font-semibold">
-                                    {{ (row.paid_on_bill > 0 || row.payment_voucher > 0) ? '৳ ' + Number(row.paid_on_bill || row.payment_voucher).toLocaleString() : '—' }}
+                                    {{ (row.paid_on_bill > 0 || row.payment_voucher > 0) ? '৳ ' + Number(row.paid_on_bill || row.payment_voucher).toLocaleString('bn-BD') : '—' }}
                                 </td>
                                 <td class="px-4 py-3.5 text-right font-mono font-bold text-rose-400 print:text-red-700">
-                                    ৳ {{ Number(row.running_due).toLocaleString() }}
+                                    ৳ {{ Number(row.running_due).toLocaleString('bn-BD') }}
                                 </td>
                             </tr>
 
@@ -272,13 +272,13 @@ const submitPayDue = () => {
                             <tr>
                                 <td colspan="3" class="px-4 py-3.5 uppercase tracking-wider text-xs">Total Summary</td>
                                 <td class="px-4 py-3.5 text-right font-mono text-amber-400 print:text-black">
-                                    ৳ {{ Number(statement.total_purchased).toLocaleString() }}
+                                    ৳ {{ Number(statement.total_purchased).toLocaleString('bn-BD') }}
                                 </td>
                                 <td class="px-4 py-3.5 text-right font-mono text-emerald-400 print:text-emerald-700">
-                                    ৳ {{ Number(statement.total_paid).toLocaleString() }}
+                                    ৳ {{ Number(statement.total_paid).toLocaleString('bn-BD') }}
                                 </td>
                                 <td class="px-4 py-3.5 text-right font-mono text-rose-400 print:text-red-700">
-                                    ৳ {{ Number(statement.current_balance).toLocaleString() }}
+                                    ৳ {{ Number(statement.current_balance).toLocaleString('bn-BD') }}
                                 </td>
                             </tr>
                         </tfoot>
@@ -306,7 +306,7 @@ const submitPayDue = () => {
                 <!-- Current Due Banner -->
                 <div class="bg-rose-950/40 border-b border-rose-900/40 px-6 py-3 flex items-center justify-between">
                     <span class="text-xs font-medium text-rose-300">{{ t('current_due', 'Current Outstanding Due') }}:</span>
-                    <span class="text-lg font-bold text-rose-400 font-mono">৳ {{ Number(statement.current_balance).toLocaleString() }}</span>
+                    <span class="text-lg font-bold text-rose-400 font-mono">৳ {{ Number(statement.current_balance).toLocaleString('bn-BD') }}</span>
                 </div>
 
                 <form @submit.prevent="submitPayDue" class="p-6 space-y-4">
@@ -343,7 +343,7 @@ const submitPayDue = () => {
                             >
                                 <option value="">-- No Account Deduction --</option>
                                 <option v-for="acc in accounts" :key="acc.id" :value="acc.id">
-                                    {{ acc.name }} (৳ {{ Number(acc.current_balance).toLocaleString() }})
+                                    {{ acc.name }} (৳ {{ Number(acc.current_balance).toLocaleString('bn-BD') }})
                                 </option>
                             </select>
                         </div>

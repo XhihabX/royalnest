@@ -431,7 +431,7 @@ const saveAll = () => {
             <!-- Mobile Switcher between List 1 & List 2 -->
             <div class="lg:hidden grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-900 border border-slate-800">
                 <button type="button" @click="mobileTab = 'list1'" :class="['py-2.5 rounded-lg text-xs font-semibold cursor-pointer', mobileTab === 'list1' ? 'bg-amber-500 text-slate-950' : 'text-slate-300']">
-                    লিস্ট ১: আজকের এন্ট্রি ({{ importableEntries.length }})
+                    লিস্ট ১: আজকের এন্ট্রি ({{ $bn(importableEntries.length) }})
                 </button>
                 <button type="button" @click="mobileTab = 'list2'" :class="['py-2.5 rounded-lg text-xs font-semibold cursor-pointer', mobileTab === 'list2' ? 'bg-amber-500 text-slate-950' : 'text-slate-300']">
                     লিস্ট ২: লাভ-লস ({{ fmt(totalPnlCost) }})
@@ -547,7 +547,7 @@ const saveAll = () => {
                     <!-- Imported Items from List 1 -->
                     <div class="space-y-1.5 text-xs">
                         <div class="flex items-center justify-between text-[11px] font-semibold text-slate-400">
-                            <span>লিস্ট ১ থেকে নেওয়া ({{ importedEntriesList.length }}টি)</span>
+                            <span>লিস্ট ১ থেকে নেওয়া ({{ $bn(importedEntriesList.length) }}টি)</span>
                             <span class="tabular-nums">{{ fmt(importedTotal) }}</span>
                         </div>
                         <div v-if="importedEntriesList.length" class="space-y-1.5 max-h-40 overflow-y-auto">

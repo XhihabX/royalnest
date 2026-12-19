@@ -143,30 +143,30 @@ const printReport = () => {
                 <div class="flex items-center justify-between text-sm font-bold text-white mb-3">
                     <span class="uppercase tracking-wider">1. Operating Revenue / Sales</span>
                     <span class="font-mono text-emerald-400 text-base">
-                        ৳{{ Number(reportMode === 'daily' ? summary.sales.total_sales : summary.total_sales).toLocaleString('en-US', { minimumFractionDigits: 2 }) }}
+                        ৳{{ Number(reportMode === 'daily' ? summary.sales.total_sales : summary.total_sales).toLocaleString('bn-BD', { minimumFractionDigits: 2 }) }}
                     </span>
                 </div>
 
                 <div v-if="reportMode === 'daily'" class="pl-4 space-y-1.5 text-xs text-slate-400 font-mono">
                     <div class="flex justify-between">
                         <span>• Cash Drawer Sales</span>
-                        <span>৳{{ Number(summary.sales.cash_sales).toFixed(2) }}</span>
+                        <span>৳{{ $bnNum(summary.sales.cash_sales, 2) }}</span>
                     </div>
                     <div class="flex justify-between">
                         <span>• bKash Merchant Receipts</span>
-                        <span>৳{{ Number(summary.sales.bkash_sales).toFixed(2) }}</span>
+                        <span>৳{{ $bnNum(summary.sales.bkash_sales, 2) }}</span>
                     </div>
                     <div class="flex justify-between">
                         <span>• Nagad Merchant Receipts</span>
-                        <span>৳{{ Number(summary.sales.nagad_sales).toFixed(2) }}</span>
+                        <span>৳{{ $bnNum(summary.sales.nagad_sales, 2) }}</span>
                     </div>
                     <div class="flex justify-between">
                         <span>• Card / Bank Settlement Receipts</span>
-                        <span>৳{{ Number(summary.sales.card_bank_sales).toFixed(2) }}</span>
+                        <span>৳{{ $bnNum(summary.sales.card_bank_sales, 2) }}</span>
                     </div>
                     <div v-if="summary.sales.discrepancy !== 0" class="flex justify-between text-amber-400 font-semibold pt-1 border-t border-slate-800/40">
                         <span>⚠️ Reconciliation Discrepancy</span>
-                        <span>৳{{ Number(summary.sales.discrepancy).toFixed(2) }}</span>
+                        <span>৳{{ $bnNum(summary.sales.discrepancy, 2) }}</span>
                     </div>
                 </div>
             </div>
@@ -176,18 +176,18 @@ const printReport = () => {
                 <div class="flex items-center justify-between text-sm font-bold text-white mb-3">
                     <span class="uppercase tracking-wider">2. Cost of Materials & Ingredients (COGS)</span>
                     <span class="font-mono text-amber-300 text-base">
-                        (৳{{ Number(reportMode === 'daily' ? summary.cost_of_materials.total : summary.cost_of_materials).toLocaleString('en-US', { minimumFractionDigits: 2 }) }})
+                        (৳{{ Number(reportMode === 'daily' ? summary.cost_of_materials.total : summary.cost_of_materials).toLocaleString('bn-BD', { minimumFractionDigits: 2 }) }})
                     </span>
                 </div>
 
                 <div class="pl-4 space-y-1.5 text-xs text-slate-400 font-mono">
                     <div class="flex justify-between">
                         <span>• Actual Kitchen Ingredient Usage</span>
-                        <span>৳{{ Number(reportMode === 'daily' ? summary.cost_of_materials.ingredient_consumption : summary.ingredient_consumption).toFixed(2) }}</span>
+                        <span>৳{{ $bnNum(reportMode === 'daily' ? summary.cost_of_materials.ingredient_consumption : summary.ingredient_consumption, 2) }}</span>
                     </div>
                     <div class="flex justify-between">
                         <span>• Consumables Allocated Amortization</span>
-                        <span>৳{{ Number(reportMode === 'daily' ? summary.cost_of_materials.consumables_allocated : summary.consumables_allocated).toFixed(2) }}</span>
+                        <span>৳{{ $bnNum(reportMode === 'daily' ? summary.cost_of_materials.consumables_allocated : summary.consumables_allocated, 2) }}</span>
                     </div>
                 </div>
             </div>
@@ -199,7 +199,7 @@ const printReport = () => {
                     <span class="text-[11px] text-slate-400">Total Sales minus Cost of Materials</span>
                 </div>
                 <span class="text-lg font-black font-mono text-emerald-400">
-                    ৳{{ Number(summary.gross_profit).toLocaleString('en-US', { minimumFractionDigits: 2 }) }}
+                    ৳{{ Number(summary.gross_profit).toLocaleString('bn-BD', { minimumFractionDigits: 2 }) }}
                 </span>
             </div>
 
@@ -208,22 +208,22 @@ const printReport = () => {
                 <div class="flex items-center justify-between text-sm font-bold text-white mb-3">
                     <span class="uppercase tracking-wider">3. Operating, Staff & Spoilage Expenses</span>
                     <span class="font-mono text-rose-300 text-base">
-                        (৳{{ Number(reportMode === 'daily' ? summary.operating_costs.total : summary.total_operating_cost).toLocaleString('en-US', { minimumFractionDigits: 2 }) }})
+                        (৳{{ Number(reportMode === 'daily' ? summary.operating_costs.total : summary.total_operating_cost).toLocaleString('bn-BD', { minimumFractionDigits: 2 }) }})
                     </span>
                 </div>
 
                 <div class="pl-4 space-y-1.5 text-xs text-slate-400 font-mono">
                     <div class="flex justify-between">
                         <span>• Daily Operating Expenses (Utilities, Rent, Transport)</span>
-                        <span>৳{{ Number(reportMode === 'daily' ? summary.operating_costs.operating_expenses : summary.operating_expenses).toFixed(2) }}</span>
+                        <span>৳{{ $bnNum(reportMode === 'daily' ? summary.operating_costs.operating_expenses : summary.operating_expenses, 2) }}</span>
                     </div>
                     <div class="flex justify-between">
                         <span>• Staff Salary Cost Accrual</span>
-                        <span>৳{{ Number(reportMode === 'daily' ? summary.operating_costs.salary_cost : summary.salary_cost).toFixed(2) }}</span>
+                        <span>৳{{ $bnNum(reportMode === 'daily' ? summary.operating_costs.salary_cost : summary.salary_cost, 2) }}</span>
                     </div>
                     <div class="flex justify-between">
                         <span>• Confirmed Ingredient Wastage & Spoilage</span>
-                        <span>৳{{ Number(reportMode === 'daily' ? summary.operating_costs.wastage_cost : summary.wastage_cost).toFixed(2) }}</span>
+                        <span>৳{{ $bnNum(reportMode === 'daily' ? summary.operating_costs.wastage_cost : summary.wastage_cost, 2) }}</span>
                     </div>
                 </div>
             </div>
@@ -253,7 +253,7 @@ const printReport = () => {
                     class="text-2xl font-black font-mono"
                     :class="summary.net_profit >= 0 ? 'text-emerald-400' : 'text-rose-400'"
                 >
-                    ৳{{ Number(summary.net_profit).toLocaleString('en-US', { minimumFractionDigits: 2 }) }}
+                    ৳{{ Number(summary.net_profit).toLocaleString('bn-BD', { minimumFractionDigits: 2 }) }}
                 </div>
             </div>
         </div>
