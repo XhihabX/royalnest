@@ -42,7 +42,24 @@ const props = defineProps({
 
 const page = usePage();
 const appOptions = computed(() => page.props.appOptions || {});
-const staffRoles = computed(() => appOptions.value.staff_roles || ['হেড কুক / শেফ', 'কিচেন হেল্পার', 'ওয়েটার', 'ক্যাশিয়ার', 'ক্লিনার', 'ম্যানেজার']);
+const staffRoles = computed(() => appOptions.value.staff_roles || [
+    'বাবুর্চি',
+    'বাবুর্চির হেল্পার',
+    'রুটির কারিগর',
+    'রুটির হেল্পার',
+    'পরোটার কারিগর',
+    'পরোটার হেল্পার',
+    'হান্ডিওয়ালা',
+    'গ্লাস বয়',
+    'প্লেট বয়',
+    'পার্সেল বয়',
+    'ওয়েটার',
+    'ক্লিনার',
+    'কারিগর',
+    'হেল্পার',
+    'ক্যাশিয়ার',
+    'ম্যানেজার',
+]);
 const staffDepartments = computed(() => appOptions.value.staff_departments || [
     { value: 'kitchen', label: 'কিচেন / রান্নাঘর', icon: '🍳' },
     { value: 'service', label: 'সার্ভিস / ওয়েটার', icon: '🛎️' },

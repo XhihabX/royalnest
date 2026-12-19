@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2026-12-19] — Restaurant-Specific Bangla Staff Roles
+
+**What:**
+- Updated default ordered `staff_roles` in `app/Services/AppOptionsService.php`, `resources/js/Pages/Employees/Index.vue`, and voice role recognition in `resources/js/Composables/useVoiceCostParser.js`: `বাবুর্চি`, `বাবুর্চির হেল্পার`, `রুটির কারিগর`, `রুটির হেল্পার`, `পরোটার কারিগর`, `পরোটার হেল্পার`, `হান্ডিওয়ালা`, `গ্লাস বয়`, `প্লেট বয়`, `পার্সেল বয়`, `ওয়েটার`, `ক্লিনার`, `কারিগর`, `হেল্পার`, `ক্যাশিয়ার`, `ম্যানেজার`.
+
+---
+
 ## [2026-12-18] — Full A-to-Z Production Readiness Audit & Fixes
 
 **What:**

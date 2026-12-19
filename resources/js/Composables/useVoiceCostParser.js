@@ -636,15 +636,15 @@ export function useVoiceCostParser() {
         result.amount = parseNumber(salMatch[1]);
       }
 
-      // Common role keywords
-      const roleMatch = text.match(/(হেড\s*কুক|কুক|শেফ|বাবুর্চি|হেল্পার|ওয়েটার|ওয়েটার|সার্ভিস|ক্যাশিয়ার|ক্যাশিয়ার|ক্লিনার|ম্যানেজার|ডেলিভারি|chef|cook|waiter|helper|cashier|cleaner|manager)/i);
+      // Common role keywords (ordered longest-first so compound titles match before short ones)
+      const roleMatch = text.match(/(বাবুর্চির\s*হেল্পার|বাবরচির\s*হেল্পার|রুটির\s*কারিগর|রুটির\s*হেল্পার|পরোটার\s*কারিগর|পরোটার\s*হেল্পার|হান্ডিওয়ালা|হান্ডিওয়ালা|গ্লাস\s*বয়|গ্লাস\s*বয়|প্লেট\s*বয়|প্লেট\s*বয়|পার্সেল\s*বয়|পার্সেল\s*বয়|হেড\s*কুক|কুক|শেফ|বাবুর্চি|বাবরচি|কারিগর|হেল্পার|ওয়েটার|ওয়েটার|সার্ভিস|ক্যাশিয়ার|ক্যাশিয়ার|ক্লিনার|ম্যানেজার|ডেলিভারি|chef|cook|waiter|helper|cashier|cleaner|manager)/i);
       if (roleMatch) {
         result.role = roleMatch[1];
       }
 
       // Name: first chunk before comma or keywords
       const firstPart = spokenText.split(/[,،]/)[0]
-        .replace(/(?:ফোন|মোবাইল|নম্বর|বেতন|মজুরি|স্যালারি|সকাল|রাত|শিফট|টাকা|হেড\s*কুক|কুক|শেফ|বাবুর্চি|হেল্পার|ওয়েটার|ওয়েটার|ক্যাশিয়ার|ক্লিনার|ম্যানেজার|\d+|০|১|২|৩|৪|৫|৬|৭|৮|৯)/gi, '')
+        .replace(/(?:ফোন|মোবাইল|নম্বর|বেতন|মজুরি|স্যালারি|সকাল|রাত|শিফট|টাকা|বাবুর্চির\s*হেল্পার|বাবরচির\s*হেল্পার|রুটির\s*কারিগর|রুটির\s*হেল্পার|পরোটার\s*কারিগর|পরোটার\s*হেল্পার|হান্ডিওয়ালা|হান্ডিওয়ালা|গ্লাস\s*বয়|গ্লাস\s*বয়|প্লেট\s*বয়|প্লেট\s*বয়|পার্সেল\s*বয়|পার্সেল\s*বয়|হেড\s*কুক|কুক|শেফ|বাবুর্চি|বাবরচি|কারিগর|হেল্পার|ওয়েটার|ওয়েটার|ক্যাশিয়ার|ক্লিনার|ম্যানেজার|\d+|০|১|২|৩|৪|৫|৬|৭|৮|৯)/gi, '')
         .trim();
       result.item_name = firstPart || spokenText.split(/\s+/)[0] || '';
       result.name = result.item_name;
