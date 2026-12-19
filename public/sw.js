@@ -1,7 +1,7 @@
 // Royal Nest Progressive Web App Service Worker
 // Security Policy: Never cache private authenticated ERP/financial data, CSRF tokens, or user sessions.
 
-const CACHE_NAME = 'royalnest-static-v1';
+const CACHE_NAME = 'royalnest-static-v2';
 const STATIC_ASSETS = [
     '/manifest.json',
     '/icons/icon-192.png',
@@ -54,6 +54,13 @@ self.addEventListener('fetch', (event) => {
         url.pathname.startsWith('/ledger') ||
         url.pathname.startsWith('/wastage') ||
         url.pathname.startsWith('/stock-counts') ||
+        url.pathname.startsWith('/products') ||
+        url.pathname.startsWith('/consumables') ||
+        url.pathname.startsWith('/categories') ||
+        url.pathname.startsWith('/settings') ||
+        url.pathname.startsWith('/audit-logs') ||
+        url.pathname.startsWith('/recycle-bin') ||
+        url.pathname.startsWith('/users') ||
         url.pathname.startsWith('/login') ||
         url.pathname.startsWith('/logout');
 

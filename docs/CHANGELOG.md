@@ -2,6 +2,28 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2026-12-18] — Full A-to-Z Production Readiness Audit & Fixes
+
+**What:**
+1. **Fixed 404 on Expense Void & Added Missing Void Controls** (`resources/js/Pages/Costs/Index.vue`):
+   - Corrected `voidExpense` route from `/operating-expenses/{id}/void` to `/expenses/{id}/void`.
+   - Added `বাতিল` (Void) actions and `বাতিলকৃত` badges across all 4 entry buckets (`duePurchases`, `recentSupplierPayments`, `recentSalaryPayments`, `recentAdvances`) matching `cashPurchases` and `recentExpenses`.
+2. **Bulk Validation Guards & Due Supplier Selector** (`app/Http/Controllers/SmartCostController.php`, `resources/js/Components/Voice/BulkVoiceEntryModal.vue`):
+   - Added clean HTTP 422 `ValidationException` guards in `storeBulk()` when `salary_payment`/`salary_advance` lacks `employee_id` or `supplier_payment` lacks `supplier_id` (preventing 404 via `findOrFail`).
+   - Added inline `মহাজন` (`supplier_id`) dropdown inside `BulkVoiceEntryModal.vue` whenever a purchase row is set to `বাকি` (`due`).
+3. **Global Validation Error Banner** (`resources/js/Layouts/AppLayout.vue`):
+   - Displays the first Inertia `page.props.errors` message alongside flash alerts (when `flash.error` is absent) so 422 validation errors are never silently swallowed.
+4. **Accounting & Data Integrity Fixes** (`app/Http/Controllers/SmartCostController.php`, `app/Services/SmartCostService.php`, `app/Http/Controllers/DashboardController.php`, `app/Services/SupplierService.php`):
+   - Persisted `payee` in `SmartCostController::store()` validation.
+   - Derived `paymentMethod` dynamically from the selected account's `type` (`cash`/`bank`/`mfs`/`other`) in `handleSalaryAdvance()` and `handleSupplierPayment()` instead of hardcoding `'cash'`.
+   - Excluded `reversal_status = 'voided'` records from `DashboardController` (`totalStaffAdvances`) and `SupplierService` (`paidAtDelivery`, `allPaymentsTotal`).
+5. **PWA Service Worker Cache Hardening** (`public/sw.js`):
+   - Bumped `CACHE_NAME` to `royalnest-static-v2` and explicitly excluded `/products`, `/consumables`, `/categories`, `/settings`, `/audit-logs`, `/recycle-bin`, and `/users` from caching.
+6. **Regression Tests** (`tests/Feature/SyncIntegrityAndCustomAttendanceWageTest.php`):
+   - Added coverage for bulk missing-FK 422 guards, `payee` persistence + expense voiding, and voided `EmployeeAdvance` exclusion on the dashboard.
+
+---
+
 ## [2026-12-18] — One-by-One Voice Entry Mode (Separate Auto-Appended Cards)
 
 **What:**

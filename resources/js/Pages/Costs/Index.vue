@@ -301,7 +301,28 @@ const voidPurchase = (p) => {
 const voidExpense = (e) => {
     const reason = window.prompt('কেন বাতিল করছেন? কারণ লিখুন:', 'ভুল এন্ট্রি');
     if (reason && reason.trim()) {
-        router.post(`/operating-expenses/${e.id}/void`, { reason: reason.trim() }, { preserveScroll: true });
+        router.post(`/expenses/${e.id}/void`, { reason: reason.trim() }, { preserveScroll: true });
+    }
+};
+
+const voidSupplierPayment = (sp) => {
+    const reason = window.prompt('কেন বাতিল করছেন? কারণ লিখুন:', 'ভুল এন্ট্রি');
+    if (reason && reason.trim()) {
+        router.post(`/supplier-payments/${sp.id}/void`, { reason: reason.trim() }, { preserveScroll: true });
+    }
+};
+
+const voidSalaryPayment = (s) => {
+    const reason = window.prompt('কেন বাতিল করছেন? কারণ লিখুন:', 'ভুল এন্ট্রি');
+    if (reason && reason.trim()) {
+        router.post(`/salary-payments/${s.id}/void`, { reason: reason.trim() }, { preserveScroll: true });
+    }
+};
+
+const voidAdvance = (a) => {
+    const reason = window.prompt('কেন বাতিল করছেন? কারণ লিখুন:', 'ভুল এন্ট্রি');
+    if (reason && reason.trim()) {
+        router.post(`/employee-advances/${a.id}/void`, { reason: reason.trim() }, { preserveScroll: true });
     }
 };
 
@@ -404,6 +425,14 @@ const hasAnyEntry = computed(() =>
                             >
                                 {{ item.payment_mode === 'due' ? 'বাকি' : 'নগদ' }}
                             </button>
+                            <select
+                                v-if="item.transaction_type === 'purchase' && item.payment_mode === 'due'"
+                                v-model="item.supplier_id"
+                                class="max-w-[135px] bg-slate-950 border border-rose-800/70 rounded px-1.5 py-0.5 text-[10px] text-white shrink-0"
+                            >
+                                <option value="">মহাজন...</option>
+                                <option v-for="s in suppliers" :key="s.id" :value="s.id">{{ s.name }}</option>
+                            </select>
                         </div>
                         <div class="flex items-center gap-2 shrink-0">
                             <span class="font-semibold text-white tabular-nums">{{ fmt(item.amount) }}</span>
@@ -659,7 +688,11 @@ const hasAnyEntry = computed(() =>
                                 <div v-for="p in duePurchases" :key="'dp-' + p.id" class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex justify-between gap-2">
                                     <div class="min-w-0">
                                         <div class="font-medium text-white truncate">{{ p.supplier?.name }} — {{ p.items?.map(i => i.product?.name).join(', ') }}</div>
-                                        <div class="text-[10px] text-slate-400">বাকি {{ fmt(Number(p.total_amount) - Number(p.paid_amount)) }}</div>
+                                        <div class="flex items-center gap-2 text-[10px]">
+                                            <span class="text-slate-400">বাকি {{ fmt(Number(p.total_amount) - Number(p.paid_amount)) }}</span>
+                                            <button v-if="p.reversal_status !== 'voided'" type="button" @click="voidPurchase(p)" class="text-rose-400 hover:underline cursor-pointer">বাতিল</button>
+                                            <span v-else class="text-rose-400">বাতিলকৃত</span>
+                                        </div>
                                     </div>
                                     <span class="font-semibold text-white tabular-nums shrink-0">{{ fmt(p.total_amount) }}</span>
                                 </div>
@@ -667,21 +700,33 @@ const hasAnyEntry = computed(() =>
 
                             <template v-if="(bucketFilter === 'all' || bucketFilter === 'old_due') && recentSupplierPayments.length">
                                 <div class="text-[11px] font-semibold text-blue-400">৩. পুরানো বিল শোধ</div>
-                                <div v-for="sp in recentSupplierPayments" :key="'sp-' + sp.id" class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex justify-between">
-                                    <span class="text-white">{{ sp.supplier?.name }}</span>
-                                    <span class="font-semibold text-white tabular-nums">{{ fmt(sp.amount) }}</span>
+                                <div v-for="sp in recentSupplierPayments" :key="'sp-' + sp.id" class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <div class="text-white truncate">{{ sp.supplier?.name }}</div>
+                                        <button v-if="sp.reversal_status !== 'voided'" type="button" @click="voidSupplierPayment(sp)" class="text-[10px] text-rose-400 hover:underline cursor-pointer">বাতিল</button>
+                                        <span v-else class="text-[10px] text-rose-400">বাতিলকৃত</span>
+                                    </div>
+                                    <span class="font-semibold text-white tabular-nums shrink-0">{{ fmt(sp.amount) }}</span>
                                 </div>
                             </template>
 
                             <template v-if="(bucketFilter === 'all' || bucketFilter === 'other') && (recentSalaryPayments.length || recentAdvances.length || recentExpenses.length)">
                                 <div class="text-[11px] font-semibold text-slate-400">৪. খরচ ও স্টাফ</div>
-                                <div v-for="s in recentSalaryPayments" :key="'sal-' + s.id" class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex justify-between">
-                                    <span class="text-white">বেতন: {{ s.employee?.name }}</span>
-                                    <span class="font-semibold text-white tabular-nums">{{ fmt(s.amount) }}</span>
+                                <div v-for="s in recentSalaryPayments" :key="'sal-' + s.id" class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <div class="text-white truncate">বেতন: {{ s.employee?.name }}</div>
+                                        <button v-if="s.reversal_status !== 'voided'" type="button" @click="voidSalaryPayment(s)" class="text-[10px] text-rose-400 hover:underline cursor-pointer">বাতিল</button>
+                                        <span v-else class="text-[10px] text-rose-400">বাতিলকৃত</span>
+                                    </div>
+                                    <span class="font-semibold text-white tabular-nums shrink-0">{{ fmt(s.amount) }}</span>
                                 </div>
-                                <div v-for="a in recentAdvances" :key="'adv-' + a.id" class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex justify-between">
-                                    <span class="text-white">অগ্রিম: {{ a.employee?.name }}</span>
-                                    <span class="font-semibold text-white tabular-nums">{{ fmt(a.amount) }}</span>
+                                <div v-for="a in recentAdvances" :key="'adv-' + a.id" class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <div class="text-white truncate">অগ্রিম: {{ a.employee?.name }}</div>
+                                        <button v-if="a.reversal_status !== 'voided'" type="button" @click="voidAdvance(a)" class="text-[10px] text-rose-400 hover:underline cursor-pointer">বাতিল</button>
+                                        <span v-else class="text-[10px] text-rose-400">বাতিলকৃত</span>
+                                    </div>
+                                    <span class="font-semibold text-white tabular-nums shrink-0">{{ fmt(a.amount) }}</span>
                                 </div>
                                 <div v-for="e in recentExpenses" :key="'exp-' + e.id" class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex justify-between gap-2">
                                     <div class="min-w-0">

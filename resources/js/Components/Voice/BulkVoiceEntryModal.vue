@@ -371,6 +371,14 @@ const confirmSaveNow = () => {
                                         <button type="button" @click="row.payment_mode = 'cash'" :class="['px-2 py-0.5 rounded font-semibold cursor-pointer', row.payment_mode === 'cash' ? 'bg-emerald-600 text-white' : 'text-slate-400']">নগদ</button>
                                         <button type="button" @click="row.payment_mode = 'due'" :class="['px-2 py-0.5 rounded font-semibold cursor-pointer', row.payment_mode === 'due' ? 'bg-rose-600 text-white' : 'text-slate-400']">বাকি</button>
                                     </div>
+                                    <select
+                                        v-if="row.payment_mode === 'due'"
+                                        v-model="row.supplier_id"
+                                        class="min-w-[130px] max-w-[180px] bg-slate-900 border border-rose-800/70 rounded-lg px-2 py-1 text-white text-[11px]"
+                                    >
+                                        <option value="">মহাজন বাছুন...</option>
+                                        <option v-for="s in suppliers" :key="s.id" :value="s.id">{{ s.name }}</option>
+                                    </select>
                                 </template>
                                 <span v-if="row.raw_spoken" class="text-[10px] text-slate-400 italic truncate max-w-[200px]">“{{ row.raw_spoken }}”</span>
 

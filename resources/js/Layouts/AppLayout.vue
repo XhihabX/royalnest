@@ -44,6 +44,11 @@ defineProps({
 
 const page = usePage();
 const flash = computed(() => page.props.flash || {});
+const firstValidationError = computed(() => {
+    const errs = page.props.errors || {};
+    const values = Object.values(errs).flat().filter(Boolean);
+    return values.length ? String(values[0]) : null;
+});
 const authUser = computed(() => page.props.auth?.user || null);
 const unmarkedStaffCount = computed(() => page.props.unmarked_staff_count || 0);
 const { themes, currentTheme, setTheme, cycleTheme, activeThemeMeta } = useTheme();
@@ -237,6 +242,10 @@ const handleLogout = () => {
             <div v-if="flash.error" class="mb-4 px-4 py-3 rounded-xl bg-rose-950 border border-rose-800 text-rose-300 text-xs sm:text-sm flex items-center gap-2 print:hidden">
                 <AlertCircle class="w-4 h-4 shrink-0" />
                 <span>{{ flash.error }}</span>
+            </div>
+            <div v-else-if="firstValidationError" class="mb-4 px-4 py-3 rounded-xl bg-rose-950 border border-rose-800 text-rose-300 text-xs sm:text-sm flex items-center gap-2 print:hidden">
+                <AlertCircle class="w-4 h-4 shrink-0" />
+                <span>{{ firstValidationError }}</span>
             </div>
             <div v-if="flash.warning" class="mb-4 px-4 py-3 rounded-xl bg-amber-950 border border-amber-800 text-amber-300 text-xs sm:text-sm flex items-center gap-2 print:hidden">
                 <AlertCircle class="w-4 h-4 shrink-0" />

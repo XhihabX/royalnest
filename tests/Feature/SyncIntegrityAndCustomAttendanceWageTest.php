@@ -7,6 +7,7 @@ use App\Models\Branch;
 use App\Models\Category;
 use App\Models\DailyCashReconciliation;
 use App\Models\DailySale;
+use App\Models\EmployeeAdvance;
 use App\Models\FinancialAccount;
 use App\Models\OperatingExpense;
 use App\Models\Product;
@@ -492,6 +493,105 @@ class SyncIntegrityAndCustomAttendanceWageTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->has('importableEntries', 4)
+            );
+    }
+
+    public function test_audit_regression_bulk_validation_payee_void_and_dashboard_advances(): void
+    {
+        // 1. Bulk entry returns clean 422 when salary_payment lacks employee_id (not 404)
+        $this->actingAs($this->user)
+            ->postJson('/daily-costs/bulk', [
+                'transaction_date' => '2026-12-18',
+                'entries' => [
+                    [
+                        'transaction_type' => 'salary_payment',
+                        'amount' => 500,
+                    ],
+                ],
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['entries']);
+
+        // 2. Bulk entry returns clean 422 when supplier_payment lacks supplier_id (not 404)
+        $this->actingAs($this->user)
+            ->postJson('/daily-costs/bulk', [
+                'transaction_date' => '2026-12-18',
+                'entries' => [
+                    [
+                        'transaction_type' => 'supplier_payment',
+                        'amount' => 1000,
+                    ],
+                ],
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['entries']);
+
+        // 3. Single expense persists payee and voids cleanly via POST /expenses/{expense}/void
+        $this->actingAs($this->user)
+            ->post('/daily-costs', [
+                'transaction_type' => 'expense',
+                'transaction_date' => '2026-12-18',
+                'name' => 'বিদ্যুৎ বিল',
+                'payee' => 'ডেসকো অফিস',
+                'expense_category' => 'utilities',
+                'amount' => 750,
+                'payment_account_id' => $this->cashAccount->id,
+            ])
+            ->assertRedirect();
+
+        $expense = OperatingExpense::latest('id')->first();
+        $this->assertNotNull($expense);
+        $this->assertSame('ডেসকো অফিস', $expense->payee);
+
+        $this->actingAs($this->user)
+            ->post("/expenses/{$expense->id}/void", [
+                'reason' => 'ভুল এন্ট্রি',
+            ])
+            ->assertRedirect();
+
+        $expense->refresh();
+        $this->assertSame('voided', $expense->reversal_status);
+
+        // 4. Dashboard excludes voided EmployeeAdvance from staffStats.outstanding_advances
+        $emp = app(EmployeeService::class)->createEmployee([
+            'name' => 'রহিম',
+            'role' => 'শেফ',
+            'agreed_salary' => 600,
+            'joining_date' => '2026-12-01',
+        ]);
+
+        EmployeeAdvance::create([
+            'employee_id' => $emp->id,
+            'advance_date' => '2026-12-18',
+            'amount' => 400,
+            'payment_account_id' => $this->cashAccount->id,
+            'payment_method' => 'cash',
+            'voucher_no' => 'ADV-ACTIVE-1',
+            'reason' => 'সক্রিয় অগ্রিম',
+            'remaining_balance' => 400,
+            'status' => 'active',
+            'created_by' => $this->user->id,
+        ]);
+
+        EmployeeAdvance::create([
+            'employee_id' => $emp->id,
+            'advance_date' => '2026-12-18',
+            'amount' => 900,
+            'payment_account_id' => $this->cashAccount->id,
+            'payment_method' => 'cash',
+            'voucher_no' => 'ADV-VOID-1',
+            'reason' => 'বাতিল অগ্রিম',
+            'remaining_balance' => 900,
+            'status' => 'active',
+            'created_by' => $this->user->id,
+            'reversal_status' => 'voided',
+        ]);
+
+        $this->actingAs($this->user)
+            ->get('/?date=2026-12-18')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('staffStats.outstanding_advances', 400)
             );
     }
 }

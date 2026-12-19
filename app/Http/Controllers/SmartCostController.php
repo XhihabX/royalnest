@@ -22,6 +22,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -253,6 +254,7 @@ class SmartCostController extends Controller
             'transaction_type' => 'required|in:purchase,consumption,expense,salary_payment,salary_advance,supplier_payment,other',
             'transaction_date' => 'required|date',
             'name' => 'nullable|string|max:255',
+            'payee' => 'nullable|string|max:255',
             'product_id' => 'nullable|exists:products,id',
             'category_id' => 'nullable|exists:categories,id',
             'supplier_id' => 'nullable|exists:suppliers,id',
@@ -276,6 +278,23 @@ class SmartCostController extends Controller
             'allocations.*.purchase_id' => 'required_with:allocations|exists:purchases,id',
             'allocations.*.amount' => 'required_with:allocations|numeric|min:0.01',
         ]);
+
+        $type = $validated['transaction_type'];
+        if ($type === 'purchase' && empty($validated['product_id'])) {
+            throw ValidationException::withMessages([
+                'product_id' => 'বাজার এন্ট্রির জন্য পণ্য নির্বাচন করা আবশ্যক।',
+            ]);
+        }
+        if (in_array($type, ['salary_payment', 'salary_advance'], true) && empty($validated['employee_id'])) {
+            throw ValidationException::withMessages([
+                'employee_id' => 'স্টাফ পেমেন্ট বা অগ্রিমের জন্য স্টাফের নাম নির্বাচন করা আবশ্যক।',
+            ]);
+        }
+        if ($type === 'supplier_payment' && empty($validated['supplier_id'])) {
+            throw ValidationException::withMessages([
+                'supplier_id' => 'পুরানো বিল শোধের জন্য মহাজনের নাম নির্বাচন করা আবশ্যক।',
+            ]);
+        }
 
         $userId = auth()->id() ?: 1;
         $idempotencyKey = $request->input('idempotency_key')
@@ -352,6 +371,18 @@ class SmartCostController extends Controller
                 // Skip zero-amount expense rows safely
                 if ($type === 'expense' && (float) ($entry['amount'] ?? 0) <= 0) {
                     continue;
+                }
+
+                // Guard required foreign keys so missing selections return clean 422 instead of 404
+                if (in_array($type, ['salary_payment', 'salary_advance'], true) && empty($entry['employee_id'])) {
+                    throw ValidationException::withMessages([
+                        'entries' => 'স্টাফ পেমেন্ট বা অগ্রিমের জন্য স্টাফের নাম নির্বাচন করা আবশ্যক।',
+                    ]);
+                }
+                if ($type === 'supplier_payment' && empty($entry['supplier_id'])) {
+                    throw ValidationException::withMessages([
+                        'entries' => 'পুরানো বিল শোধের জন্য মহাজনের নাম নির্বাচন করা আবশ্যক।',
+                    ]);
                 }
 
                 $payload = array_merge($entry, [

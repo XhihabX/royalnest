@@ -341,7 +341,10 @@ class SupplierService
 
         $suppliers = $query->orderBy('name')->get()->map(function ($s) {
             $s->total_purchased = (float) ($s->total_purchased ?? 0);
-            $paidAtDelivery = (float) Purchase::where('supplier_id', $s->id)->where('status', 'confirmed')->sum('paid_amount');
+            $paidAtDelivery = (float) Purchase::where('supplier_id', $s->id)
+                ->where('status', 'confirmed')
+                ->where(fn ($q) => $q->whereNull('reversal_status')->orWhere('reversal_status', '!=', 'voided'))
+                ->sum('paid_amount');
             $s->total_paid = round((float) ($s->total_paid ?? 0) + (float) ($s->total_advances ?? 0) + $paidAtDelivery, 2);
             $s->last_purchase = Purchase::where('supplier_id', $s->id)->latest('purchase_date')->value('purchase_date');
             $s->last_payment = SupplierPayment::where('supplier_id', $s->id)->latest('payment_date')->value('payment_date');
@@ -420,7 +423,9 @@ class SupplierService
         $totalExplicitAllocated = (float) SupplierPaymentAllocation::whereHas('supplierPayment', fn ($q) => $q->where('supplier_id', $supplier->id))
             ->sum('allocated_amount');
 
-        $allPaymentsTotal = (float) SupplierPayment::where('supplier_id', $supplier->id)->sum('amount')
+        $allPaymentsTotal = (float) SupplierPayment::where('supplier_id', $supplier->id)
+            ->where(fn ($q) => $q->whereNull('reversal_status')->orWhere('reversal_status', '!=', 'voided'))
+            ->sum('amount')
             + (float) SupplierAdvance::where('supplier_id', $supplier->id)->sum('amount');
 
         // Include available credit notes originating from returned paid purchases

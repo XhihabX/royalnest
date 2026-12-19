@@ -133,7 +133,12 @@ class SmartCostService
 
         if (! $supplierId) {
             $supplier = Supplier::where('is_active', true)->first();
-            $supplierId = $supplier ? $supplier->id : 1;
+            if (! $supplier) {
+                throw ValidationException::withMessages([
+                    'supplier_id' => 'কোনো সক্রিয় মহাজন পাওয়া যায়নি। আগে অন্তত একজন মহাজন যোগ করুন।',
+                ]);
+            }
+            $supplierId = $supplier->id;
         }
 
         $purchase = $this->purchaseService->confirmPurchase(
@@ -275,12 +280,16 @@ class SmartCostService
             $accountId = $defaultAcc ? $defaultAcc->id : 1;
         }
 
+        $account = FinancialAccount::find($accountId);
+        $methodMap = ['cash' => 'cash', 'bank' => 'bank', 'bkash' => 'mfs', 'nagad' => 'mfs'];
+        $paymentMethod = $methodMap[$account?->type ?? 'cash'] ?? 'other';
+
         $advance = $this->employeeService->issueAdvance(
             employeeId: $employeeId,
             amount: $amount,
             advanceDate: $date,
             paymentAccountId: $accountId,
-            paymentMethod: 'cash',
+            paymentMethod: $paymentMethod,
             reason: $data['notes'] ?? 'Staff advance from Daily Cost Entry',
             userId: $userId
         );
@@ -304,12 +313,16 @@ class SmartCostService
             $accountId = $defaultAcc ? $defaultAcc->id : 1;
         }
 
+        $account = FinancialAccount::find($accountId);
+        $methodMap = ['cash' => 'cash', 'bank' => 'bank', 'bkash' => 'mfs', 'nagad' => 'mfs'];
+        $paymentMethod = $methodMap[$account?->type ?? 'cash'] ?? 'other';
+
         $payment = $this->supplierService->paySupplierDue(
             supplierId: $supplierId,
             amount: $amount,
             paymentDate: $date,
             paymentAccountId: $accountId,
-            paymentMethod: 'cash',
+            paymentMethod: $paymentMethod,
             notes: $data['notes'] ?? 'Supplier due payment from Daily Cost Entry',
             userId: $userId,
             billAllocations: $data['allocations'] ?? []

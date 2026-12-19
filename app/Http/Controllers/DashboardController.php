@@ -67,7 +67,8 @@ class DashboardController extends Controller
             'total_active' => $activeStaffCount,
         ];
 
-        $totalStaffAdvances = (float) EmployeeAdvance::sum('remaining_balance');
+        $totalStaffAdvances = (float) EmployeeAdvance::where(fn ($q) => $q->whereNull('reversal_status')->orWhere('reversal_status', '!=', 'voided'))
+            ->sum('remaining_balance');
         $recentSalaryPayments = SalaryPayment::with(['employee', 'account'])->latest('payment_date')->limit(5)->get();
 
         // Unified Two-List Overview for the calm home screen
