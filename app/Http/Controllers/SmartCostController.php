@@ -119,6 +119,7 @@ class SmartCostController extends Controller
         // Recent costs recorded for the selected date
         $recentPurchases = Purchase::whereDate('purchase_date', $date)
             ->with(['supplier', 'items.product'])
+            ->withSum('paymentAllocations', 'allocated_amount')
             ->latest('id')
             ->limit(10)
             ->get();

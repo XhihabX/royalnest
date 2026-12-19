@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Services\AppOptionsService;
 use App\Services\EmployeeService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -25,20 +26,35 @@ class HandleInertiaRequests extends Middleware
             $options = app(AppOptionsService::class)->defaults();
         }
 
+        $user = $request->user();
+        $isVisitor = false;
+        if ($user) {
+            $isVisitor = $user->primary_role === 'visitor'
+                || (! in_array($user->primary_role, ['owner', 'admin', 'manager', 'cashier', 'staff'], true) && $user->hasRole('visitor'));
+        }
+
+        $unmarkedCount = 0;
+        if ($user) {
+            $today = now()->toDateString();
+            $unmarkedCount = (int) Cache::remember("rn_unmarked_staff_{$today}", 60, function () use ($today): int {
+                return count(app(EmployeeService::class)->getMissingAttendanceAlerts($today));
+            });
+        }
+
         return [
             ...parent::share($request),
             'auth' => [
-                'user' => $request->user() ? [
-                    'id' => $request->user()->id,
-                    'name' => $request->user()->name,
-                    'email' => $request->user()->email,
-                    'role' => $request->user()->primary_role,
-                    'is_super_admin' => (bool) $request->user()->is_super_admin,
-                    'is_visitor' => $request->user()->primary_role === 'visitor' || $request->user()->hasRole('visitor'),
+                'user' => $user ? [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'role' => $user->primary_role,
+                    'is_super_admin' => (bool) $user->is_super_admin,
+                    'is_visitor' => $isVisitor,
                 ] : null,
             ],
             'appOptions' => $options,
-            'unmarked_staff_count' => $request->user() ? count(app(EmployeeService::class)->getMissingAttendanceAlerts(now()->toDateString())) : 0,
+            'unmarked_staff_count' => $unmarkedCount,
             'flash' => [
                 'success' => $request->session()->get('success'),
                 'error' => $request->session()->get('error'),

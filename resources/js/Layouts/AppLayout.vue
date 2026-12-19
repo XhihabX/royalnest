@@ -154,6 +154,7 @@ const handleLogout = () => {
                         v-for="item in coreNav"
                         :key="item.href"
                         :href="item.href"
+                        prefetch
                         :class="[
                             'px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5',
                             isActive(item.href)
@@ -260,6 +261,7 @@ const handleLogout = () => {
             <div class="grid grid-cols-5 h-16 max-w-lg mx-auto">
                 <Link
                     href="/"
+                    prefetch
                     :class="['flex flex-col items-center justify-center gap-1 text-[11px] transition', isActive('/') ? 'text-amber-400 font-semibold' : 'text-slate-400']"
                 >
                     <LayoutDashboard class="w-5 h-5" />
@@ -267,6 +269,7 @@ const handleLogout = () => {
                 </Link>
                 <Link
                     href="/daily-costs"
+                    prefetch
                     :class="['flex flex-col items-center justify-center gap-1 text-[11px] transition', isActive('/daily-costs') ? 'text-amber-400 font-semibold' : 'text-slate-400']"
                 >
                     <PlusCircle class="w-5 h-5" />
@@ -274,6 +277,7 @@ const handleLogout = () => {
                 </Link>
                 <Link
                     href="/calculator"
+                    prefetch
                     :class="['flex flex-col items-center justify-center gap-1 text-[11px] transition', isActive('/calculator') ? 'text-amber-400 font-semibold' : 'text-slate-400']"
                 >
                     <Calculator class="w-5 h-5" />
@@ -281,6 +285,7 @@ const handleLogout = () => {
                 </Link>
                 <Link
                     href="/reports/daily-summary"
+                    prefetch
                     :class="['flex flex-col items-center justify-center gap-1 text-[11px] transition', isActive('/reports/daily-summary') ? 'text-amber-400 font-semibold' : 'text-slate-400']"
                 >
                     <FileText class="w-5 h-5" />

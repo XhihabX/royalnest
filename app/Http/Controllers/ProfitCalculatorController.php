@@ -42,20 +42,21 @@ class ProfitCalculatorController extends Controller
     {
         $date = $request->query('date', now()->toDateString());
 
-        // 1. Fetch products with active FIFO batch pricing
+        // 1. Fetch products with active FIFO batch pricing in 1 single batch query (eliminates N+1)
+        $oldestBatchesByProduct = StockBatch::where('is_exhausted', false)
+            ->where('remaining_quantity', '>', 0)
+            ->orderBy('received_date', 'asc')
+            ->orderBy('id', 'asc')
+            ->get()
+            ->groupBy('product_id')
+            ->map(fn ($batches) => $batches->first());
+
         $products = Product::where('is_active', true)
             ->with('category')
             ->orderBy('name')
             ->get()
-            ->map(function ($product) {
-                // Determine current FIFO batch price: oldest non-exhausted batch
-                $oldestBatch = StockBatch::where('product_id', $product->id)
-                    ->where('is_exhausted', false)
-                    ->where('remaining_quantity', '>', 0)
-                    ->orderBy('received_date', 'asc')
-                    ->orderBy('id', 'asc')
-                    ->first();
-
+            ->map(function ($product) use ($oldestBatchesByProduct) {
+                $oldestBatch = $oldestBatchesByProduct->get($product->id);
                 $fifoCost = $oldestBatch ? (float) $oldestBatch->unit_cost : (float) $product->cost_price;
 
                 return [
@@ -124,6 +125,7 @@ class ProfitCalculatorController extends Controller
         $todayPurchases = Purchase::whereDate('purchase_date', $date)
             ->where(fn ($q) => $q->whereNull('reversal_status')->orWhere('reversal_status', '!=', 'voided'))
             ->with(['supplier', 'items.product'])
+            ->withSum('paymentAllocations', 'allocated_amount')
             ->orderBy('id')
             ->get();
 

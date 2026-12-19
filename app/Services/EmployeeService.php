@@ -8,6 +8,7 @@ use App\Models\EmployeeAttendance;
 use App\Models\SalaryDeduction;
 use App\Models\SalaryPayment;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -140,7 +141,7 @@ class EmployeeService
         ?string $shift = null,
         ?float $wageAmount = null
     ): EmployeeAttendance {
-        return EmployeeAttendance::updateOrCreate(
+        $attendance = EmployeeAttendance::updateOrCreate(
             [
                 'employee_id' => $employeeId,
                 'attendance_date' => $date,
@@ -152,6 +153,10 @@ class EmployeeService
                 'notes' => $notes,
             ]
         );
+
+        Cache::forget("rn_unmarked_staff_{$date}");
+
+        return $attendance;
     }
 
     /**
@@ -179,6 +184,8 @@ class EmployeeService
                 );
             }
         });
+
+        Cache::forget("rn_unmarked_staff_{$date}");
     }
 
     /**

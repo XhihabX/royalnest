@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\BusinessSetting;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 class AppOptionsService
@@ -97,6 +98,8 @@ class AppOptionsService
         ];
     }
 
+    public const CACHE_KEY = 'rn_app_options_v1';
+
     /**
      * Get all dynamic customizable options merged with sensible defaults.
      *
@@ -104,15 +107,25 @@ class AppOptionsService
      */
     public function all(): array
     {
-        $defaults = $this->defaults();
-        $result = [];
+        return Cache::remember(self::CACHE_KEY, 3600, function (): array {
+            $defaults = $this->defaults();
+            $savedMap = BusinessSetting::where('group', 'options')
+                ->pluck('value', 'key')
+                ->all();
 
-        foreach ($defaults as $key => $defaultValue) {
-            $saved = BusinessSetting::get("options.{$key}");
-            $result[$key] = is_array($saved) && count($saved) > 0 ? $saved : $defaultValue;
-        }
+            $result = [];
+            foreach ($defaults as $key => $defaultValue) {
+                $saved = $savedMap["options.{$key}"] ?? null;
+                $result[$key] = is_array($saved) && count($saved) > 0 ? $saved : $defaultValue;
+            }
 
-        return $result;
+            return $result;
+        });
+    }
+
+    public function forgetCache(): void
+    {
+        Cache::forget(self::CACHE_KEY);
     }
 
     /**
@@ -131,6 +144,8 @@ class AppOptionsService
             group: 'options',
             description: "Custom {$group} options"
         );
+
+        $this->forgetCache();
 
         return $normalized;
     }

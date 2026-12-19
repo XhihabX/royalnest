@@ -51,7 +51,11 @@ class DashboardController extends Controller
         // Supplier Cross-Module Stats
         $activeSuppliersCount = Supplier::where('status', 'active')->count();
         $totalSupplierPayable = (float) Supplier::sum('current_balance');
-        $recentPurchases = Purchase::with(['supplier', 'creator'])->latest('purchase_date')->limit(5)->get();
+        $recentPurchases = Purchase::with(['supplier', 'creator'])
+            ->withSum('paymentAllocations', 'allocated_amount')
+            ->latest('purchase_date')
+            ->limit(5)
+            ->get();
         $recentSupplierPayments = SupplierPayment::with(['supplier', 'account'])->latest('payment_date')->limit(5)->get();
 
         // Staff & Payroll Cross-Module Stats

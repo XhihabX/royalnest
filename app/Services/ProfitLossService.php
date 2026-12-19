@@ -61,12 +61,14 @@ class ProfitLossService
         // 5. Wastage Cost
         $wastageCost = (float) Wastage::whereDate('wastage_date', $date)->sum('total_cost');
 
-        // 6. Accrued Staff Salary Cost
-        // Active monthly employees: agreed_salary / days_in_month; daily employees: daily agreed_salary
+        // 6. Accrued Staff Salary Cost (single batch attendance query)
         $activeEmployees = Employee::where('is_active', true)->get();
+        $attendancesByEmp = EmployeeAttendance::whereDate('attendance_date', $date)
+            ->get()
+            ->groupBy('employee_id');
+
         $salaryCost = 0.00;
         foreach ($activeEmployees as $emp) {
-            // Do not accrue salary prior to employee joining date
             if ($emp->joining_date && $carbonDate->lt(Carbon::parse($emp->joining_date)->startOfDay())) {
                 continue;
             }
@@ -74,10 +76,7 @@ class ProfitLossService
             if ($emp->salary_type === 'monthly') {
                 $salaryCost += ((float) $emp->agreed_salary / $daysInMonth);
             } else {
-                // Daily: evaluate all attendance rows for the date (honors custom wage_amount overrides)
-                $dayRecords = EmployeeAttendance::where('employee_id', $emp->id)
-                    ->whereDate('attendance_date', $date)
-                    ->get();
+                $dayRecords = $attendancesByEmp->get($emp->id, collect());
                 $salaryCost += EmployeeAttendance::resolveDailyWage($dayRecords, (float) $emp->agreed_salary);
             }
         }
@@ -139,9 +138,13 @@ class ProfitLossService
             ->sum('amount');
         $wastageCost = (float) Wastage::whereBetween('wastage_date', [$startDate, $endDate])->sum('total_cost');
 
-        // Sum daily salary accruals across the range
+        // Sum daily salary accruals across the range in 1 single attendance query
         $totalSalaryCost = 0.00;
         $activeEmployees = Employee::where('is_active', true)->get();
+        $rangeAttendances = EmployeeAttendance::whereBetween('attendance_date', [$startDate, $endDate])
+            ->get()
+            ->groupBy(fn ($a) => $a->employee_id.'|'.Carbon::parse($a->attendance_date)->toDateString());
+
         foreach ($period as $date) {
             $daysInMonth = $date->daysInMonth;
             $dateStr = $date->toDateString();
@@ -153,9 +156,7 @@ class ProfitLossService
                 if ($emp->salary_type === 'monthly') {
                     $totalSalaryCost += ((float) $emp->agreed_salary / $daysInMonth);
                 } else {
-                    $dayRecords = EmployeeAttendance::where('employee_id', $emp->id)
-                        ->whereDate('attendance_date', $dateStr)
-                        ->get();
+                    $dayRecords = $rangeAttendances->get($emp->id.'|'.$dateStr, collect());
                     $totalSalaryCost += EmployeeAttendance::resolveDailyWage($dayRecords, (float) $emp->agreed_salary);
                 }
             }

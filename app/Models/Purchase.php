@@ -67,20 +67,29 @@ class Purchase extends Model
         return $this->hasMany(SupplierPaymentAllocation::class, 'purchase_id');
     }
 
+    protected function resolvedAllocatedAmount(): float
+    {
+        if (array_key_exists('payment_allocations_sum_allocated_amount', $this->attributes)) {
+            return (float) ($this->attributes['payment_allocations_sum_allocated_amount'] ?? 0);
+        }
+
+        if ($this->relationLoaded('paymentAllocations')) {
+            return (float) $this->paymentAllocations->sum('allocated_amount');
+        }
+
+        return (float) $this->paymentAllocations()->sum('allocated_amount');
+    }
+
     public function getDueAmountAttribute(): float
     {
-        $allocated = $this->relationLoaded('paymentAllocations')
-            ? (float) $this->paymentAllocations->sum('allocated_amount')
-            : (float) $this->paymentAllocations()->sum('allocated_amount');
+        $allocated = $this->resolvedAllocatedAmount();
 
         return max(0.0, round((float) $this->total_amount - (float) $this->paid_amount - $allocated, 2));
     }
 
     public function getPaymentStatusAttribute(): string
     {
-        $allocated = $this->relationLoaded('paymentAllocations')
-            ? (float) $this->paymentAllocations->sum('allocated_amount')
-            : (float) $this->paymentAllocations()->sum('allocated_amount');
+        $allocated = $this->resolvedAllocatedAmount();
         $effectivePaid = (float) $this->paid_amount + $allocated;
         if ($effectivePaid >= (float) $this->total_amount) {
             return 'paid';

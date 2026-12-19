@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2026-12-19] — Full-Stack Performance Optimization (SQL N+1, Middleware Caching, GPU & Prefetch)
+
+**What:**
+1. **Middleware & Options Caching** (`app/Services/AppOptionsService.php`, `app/Http/Middleware/HandleInertiaRequests.php`, `app/Services/EmployeeService.php`):
+   - Consolidated 7 per-request `business_settings` queries into 1 cached query (`rn_app_options_v1`), cached `unmarked_staff_count` (auto-invalidated when attendance is saved), and skipped redundant `user_roles` joins for standard primary roles.
+2. **N+1 SQL Query Elimination** (`app/Models/Purchase.php`, `app/Http/Controllers/DashboardController.php`, `app/Http/Controllers/SmartCostController.php`, `app/Http/Controllers/ProfitCalculatorController.php`, `app/Services/ProfitLossService.php`):
+   - Added `withSum('paymentAllocations', 'allocated_amount')` support on `Purchase` accessors, batched active FIFO `StockBatch` lookup into 1 query in `/calculator`, and batched `EmployeeAttendance` queries in both `ProfitLossService::getDailySummary()` and `getRangeSummary()`.
+3. **Mobile 60fps CSS & Inertia v3 Prefetch** (`resources/css/app.css`, `resources/js/Layouts/AppLayout.vue`):
+   - Removed `background-attachment: fixed` and per-card `backdrop-filter: blur()` to eliminate mobile GPU scroll/tap jank while keeping subtle frosted translucent styling and light `blur(8px)` on header/bottom bar.
+   - Enabled Inertia v3 `prefetch` on all core desktop and mobile navigation links for near-instant page transitions.
+
+---
+
 ## [2026-12-19] — WCAG-AA Color Contrast Overhaul, UI Polish & Universal Bengali Numerals
 
 **What:**

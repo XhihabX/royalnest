@@ -382,11 +382,11 @@ select option {
     color: var(--rn-ink);
 }
 
-/* Smooth transitions when switching themes */
+/* Smooth transitions when switching themes (avoid background-attachment: fixed for 60fps mobile scroll) */
 html, body {
     background-color: var(--color-slate-950);
     background-image: var(--rn-mesh);
-    background-attachment: fixed;
+    background-repeat: no-repeat;
     color: var(--color-slate-100);
     transition: background-color 180ms ease, color 180ms ease;
 }
@@ -396,36 +396,31 @@ html, body {
     background-color: transparent;
 }
 
-/* Refined Frosted Glassmorphism for header, mobile bottom bar, and container cards ONLY (never inputs/buttons) */
+/* Light GPU-friendly frosted glass for header & mobile bottom bar only; crisp fast surfaces for cards */
 header,
 nav.fixed.bottom-0 {
     background-color: var(--rn-glass-bar) !important;
-    backdrop-filter: blur(18px) saturate(140%);
-    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     box-shadow: inset 0 -1px 0 var(--rn-glass-highlight);
 }
 
 main :is(.bg-slate-900.rounded-2xl, .bg-slate-900.rounded-3xl, .bg-slate-900.rounded-xl):not(input):not(select):not(textarea):not(button) {
     background-color: var(--rn-glass-bg);
-    backdrop-filter: blur(14px) saturate(135%);
-    -webkit-backdrop-filter: blur(14px) saturate(135%);
     border-color: var(--rn-glass-border);
     box-shadow: var(--rn-glass-shadow), inset 0 1px 0 var(--rn-glass-highlight);
-    transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease, background-color 180ms ease;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
 main :is(a.bg-slate-900.rounded-2xl, a.bg-slate-900.rounded-xl):hover {
-    transform: translateY(-1px);
     border-color: rgba(176, 104, 12, 0.45);
-    box-shadow: var(--rn-glass-shadow), 0 0 18px -6px rgba(245, 158, 11, 0.24), inset 0 1px 0 var(--rn-glass-highlight);
+    box-shadow: var(--rn-glass-shadow), 0 0 14px -6px rgba(245, 158, 11, 0.22), inset 0 1px 0 var(--rn-glass-highlight);
 }
 
 /* Dropdown & mobile drawer glass */
 .more-dropdown-container .absolute.bg-slate-900,
 .animate-slide-up.bg-slate-900 {
     background-color: var(--rn-glass-bar);
-    backdrop-filter: blur(22px) saturate(145%);
-    -webkit-backdrop-filter: blur(22px) saturate(145%);
     border-color: var(--rn-glass-border);
     box-shadow: var(--rn-glass-shadow), inset 0 1px 0 var(--rn-glass-highlight);
 }
