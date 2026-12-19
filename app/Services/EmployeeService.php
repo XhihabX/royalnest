@@ -21,23 +21,34 @@ class EmployeeService
     ) {}
 
     /**
-     * Auto-generate next unique Employee ID (e.g. EMP-001, EMP-002).
+     * Auto-generate next unique Employee ID (e.g. EMP-001, EMP-002),
+     * including soft-deleted records so unique DB constraints never collide.
      */
     public function generateNextEmployeeId(): string
     {
-        $lastEmp = Employee::whereNotNull('employee_id')
-            ->orderBy('id', 'desc')
-            ->first();
+        $maxNum = 0;
+        $existingIds = Employee::withTrashed()
+            ->whereNotNull('employee_id')
+            ->pluck('employee_id');
 
-        if (! $lastEmp || ! preg_match('/EMP-(\d+)/', $lastEmp->employee_id, $matches)) {
-            $count = Employee::count();
-
-            return 'EMP-'.str_pad((string) ($count + 1), 3, '0', STR_PAD_LEFT);
+        foreach ($existingIds as $eid) {
+            if (preg_match('/EMP-(\d+)/i', (string) $eid, $matches)) {
+                $num = (int) $matches[1];
+                if ($num > $maxNum) {
+                    $maxNum = $num;
+                }
+            }
         }
 
-        $nextNum = ((int) $matches[1]) + 1;
+        $nextNum = max($maxNum + 1, Employee::withTrashed()->count() + 1);
+        $candidate = 'EMP-'.str_pad((string) $nextNum, 3, '0', STR_PAD_LEFT);
 
-        return 'EMP-'.str_pad((string) $nextNum, 3, '0', STR_PAD_LEFT);
+        while (Employee::withTrashed()->where('employee_id', $candidate)->exists()) {
+            $nextNum++;
+            $candidate = 'EMP-'.str_pad((string) $nextNum, 3, '0', STR_PAD_LEFT);
+        }
+
+        return $candidate;
     }
 
     /**
@@ -86,6 +97,8 @@ class EmployeeService
                 userId: auth()->id() ?: 1
             );
         }
+
+        Cache::forget('rn_unmarked_staff_'.now()->toDateString());
 
         return $emp;
     }

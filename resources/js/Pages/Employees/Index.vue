@@ -123,6 +123,7 @@ const empForm = useForm({
 const openAddModal = () => {
     editingEmployeeId.value = null;
     empForm.reset();
+    empForm.clearErrors();
     empForm.employee_id = props.nextEmployeeId;
     empForm.department = staffDepartments.value[0]?.value || 'kitchen';
     empForm.assigned_shift = staffShifts.value[0]?.value || 'morning';
@@ -133,6 +134,7 @@ const openAddModal = () => {
 
 const openEditModal = (emp) => {
     editingEmployeeId.value = emp.id;
+    empForm.clearErrors();
     empForm.employee_id = emp.employee_id || '';
     empForm.name = emp.name || '';
     empForm.phone = emp.phone || '';
@@ -640,6 +642,14 @@ const getShiftLabel = (val) => {
                         </div>
                     </div>
 
+                    <!-- Validation Errors inside Modal -->
+                    <div v-if="Object.keys(empForm.errors).length" class="p-3 rounded-xl bg-rose-950 border border-rose-800 text-rose-300 text-xs space-y-1">
+                        <div v-for="(msg, field) in empForm.errors" :key="field" class="flex items-start gap-1.5">
+                            <AlertCircle class="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                            <span>{{ msg }}</span>
+                        </div>
+                    </div>
+
                     <!-- Basic Info with Inline Voice Mics -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
@@ -657,9 +667,9 @@ const getShiftLabel = (val) => {
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label class="block font-semibold text-slate-300 mb-1.5">মোবাইল নম্বর *</label>
+                            <label class="block font-semibold text-slate-300 mb-1.5">মোবাইল নম্বর</label>
                             <div class="flex items-center gap-1.5">
-                                <input v-model="empForm.phone" type="text" required placeholder="017XXXXXXXX" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 font-mono focus:outline-none focus:border-amber-500" />
+                                <input v-model="empForm.phone" type="text" placeholder="017XXXXXXXX" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 font-mono focus:outline-none focus:border-amber-500" />
                                 <VoiceField v-model="empForm.phone" mode="phone" title="নম্বর বলুন" />
                             </div>
                         </div>
@@ -781,7 +791,7 @@ const getShiftLabel = (val) => {
                             <div>
                                 <label class="block text-[11px] text-slate-400 mb-1">কোন অ্যাকাউন্ট থেকে</label>
                                 <select v-model="empForm.payment_account_id" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-white">
-                                    <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }} (৳{{ acc.current_balance }})</option>
+                                    <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }} ({{ $tk(acc.current_balance) }})</option>
                                 </select>
                             </div>
                         </div>

@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2026-12-19] — Fix Staff Creation Blocked by Soft-Deleted Employee ID Collision
+
+**What:**
+- Updated `EmployeeService::generateNextEmployeeId()` to scan `Employee::withTrashed()` so soft-deleted staff in the Recycle Bin never cause a `unique:employees,employee_id` 422 collision when adding new staff, and cleared `rn_unmarked_staff_{today}` cache on creation.
+- Added inline validation error display (`empForm.errors`) inside the Add/Edit Staff modal in `resources/js/Pages/Employees/Index.vue`, cleared stale errors on open, and made `phone` optional to match backend validation.
+- Added regression test `test_employee_creation_succeeds_after_soft_deleting_previous_employee` in `tests/Feature/SyncIntegrityAndCustomAttendanceWageTest.php`.
+
+---
+
 ## [2026-12-19] — Full-Stack Performance Optimization (SQL N+1, Middleware Caching, GPU & Prefetch)
 
 **What:**

@@ -594,4 +594,40 @@ class SyncIntegrityAndCustomAttendanceWageTest extends TestCase
                 ->where('staffStats.outstanding_advances', 400)
             );
     }
+
+    public function test_employee_creation_succeeds_after_soft_deleting_previous_employee(): void
+    {
+        $service = app(EmployeeService::class);
+        $first = $service->createEmployee([
+            'name' => 'ডেমো স্টাফ',
+            'role' => 'বাবুর্চি',
+            'agreed_salary' => 600,
+            'joining_date' => '2026-12-18',
+        ]);
+        $firstId = $first->employee_id;
+        $first->delete(); // Soft-delete into Recycle Bin
+
+        $nextId = $service->generateNextEmployeeId();
+        $this->assertNotSame($firstId, $nextId);
+
+        $this->actingAs($this->user)
+            ->post('/employees', [
+                'employee_id' => $nextId,
+                'name' => 'নতুন বাবুর্চি',
+                'role' => 'বাবুর্চি',
+                'department' => 'kitchen',
+                'assigned_shift' => 'morning',
+                'joining_date' => '2026-12-19',
+                'salary_type' => 'daily',
+                'agreed_salary' => 700,
+                'status' => 'active',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('employees', [
+            'employee_id' => $nextId,
+            'name' => 'নতুন বাবুর্চি',
+        ]);
+    }
 }
