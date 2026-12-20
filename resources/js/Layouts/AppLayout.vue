@@ -102,6 +102,7 @@ const moreGroups = computed(() => [
             { label: 'স্টাফ তালিকা', href: '/employees', icon: Users },
             { label: 'আজকের হাজিরা', href: '/employees/attendance/bulk', icon: CalendarCheck },
             { label: 'বেতন ও কাজের রিপোর্ট', href: '/employees/payroll', icon: DollarSign },
+            { label: 'বাকি খাতা (পার্টি)', href: '/credit-parties', icon: ShoppingBag },
             { label: 'মহাজন ও বাকি হিসাব', href: '/suppliers/active', icon: Store },
             { label: 'সব মহাজনের তালিকা', href: '/suppliers/directory', icon: Store },
         ],

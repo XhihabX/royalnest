@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CreditParty;
 use App\Models\DailyClosing;
 use App\Models\Employee;
 use App\Models\EmployeeAdvance;
@@ -87,6 +88,10 @@ class DashboardController extends Controller
                 : (float) ($cashRec['cash_account']?->current_balance ?? 0.0));
 
         $recordedSales = (float) ($summary['sales']['total_sales'] ?? 0.0);
+        $creditSalesToday = (float) ($cashRec['today_credit_sales'] ?? 0.0);
+        $dueCollectionsToday = (float) ($cashRec['today_due_collections'] ?? 0.0);
+        $totalPartyReceivable = round((float) CreditParty::where('current_balance', '>', 0)->sum('current_balance'), 2);
+
         $salesTotal = $closing && (float) $closing->total_sales > 0
             ? (float) $closing->total_sales
             : ($recordedSales > 0 ? $recordedSales : (float) $cashRec['estimated_total_sales']);
@@ -134,6 +139,9 @@ class DashboardController extends Controller
                 'operating_expenses_today' => round((float) ($summary['operating_costs']['operating_expenses'] ?? 0.0), 2),
                 'due_purchases_today' => round($duePurchasesToday, 2),
                 'old_due_paid_today' => round($oldDuePaidToday, 2),
+                'credit_sales_today' => round($creditSalesToday, 2),
+                'due_collections_today' => round($dueCollectionsToday, 2),
+                'total_party_receivable' => $totalPartyReceivable,
                 'has_saved_closing' => (bool) $closing,
             ],
             'lowStockProducts' => $lowStockProducts,

@@ -6,6 +6,7 @@ use App\Http\Controllers\CashReconciliationController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\ConsumableAllocationController;
 use App\Http\Controllers\ConsumptionController;
+use App\Http\Controllers\CreditPartyController;
 use App\Http\Controllers\DailySalesController;
 use App\Http\Controllers\DailySummaryController;
 use App\Http\Controllers\DashboardController;
@@ -177,6 +178,15 @@ Route::middleware('auth')->group(function () {
         Route::delete('/suppliers/{supplier}', [SupplierController::class, 'destroy'])->name('suppliers.destroy');
         Route::delete('/employees/{employee}', [EmployeeController::class, 'destroy'])->name('employees.destroy');
     });
+
+    // Customer / Party Credit Ledger (বাকি খাতা — দোকানদার ও পার্টি)
+    Route::get('/credit-parties', [CreditPartyController::class, 'index'])->name('credit-parties.index');
+    Route::post('/credit-parties', [CreditPartyController::class, 'store'])->name('credit-parties.store');
+    Route::put('/credit-parties/{creditParty}', [CreditPartyController::class, 'update'])->name('credit-parties.update');
+    Route::post('/credit-parties/{creditParty}/due', [CreditPartyController::class, 'recordDue'])->name('credit-parties.due');
+    Route::post('/credit-parties/{creditParty}/collect', [CreditPartyController::class, 'recordCollection'])->name('credit-parties.collect');
+    Route::post('/credit-parties/transactions/{transaction}/void', [CreditPartyController::class, 'voidTransaction'])->name('credit-parties.transactions.void');
+    Route::delete('/credit-parties/{creditParty}', [CreditPartyController::class, 'destroy'])->name('credit-parties.destroy');
 
     // Financial Reversals & Voids (Authorized Managers, Admins, Owners)
     Route::middleware('role:manager')->group(function () {

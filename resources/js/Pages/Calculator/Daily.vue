@@ -56,9 +56,12 @@ const countedClosingCash = ref(
             : '')
 );
 const todayCashOutflows = computed(() => Number(props.cashContext?.today_cash_outflows || 0));
+const otherCashReceipts = computed(() => Number(props.cashContext?.other_cash_receipts || 0));
+const todayCreditSales = computed(() => Number(props.cashContext?.today_credit_sales || 0));
+const todayDueCollections = computed(() => Number(props.cashContext?.today_due_collections || 0));
 const autoCashSales = computed(() => {
     if (countedClosingCash.value === '' || countedClosingCash.value === null) return null;
-    return Number(((parseFloat(countedClosingCash.value) || 0) + todayCashOutflows.value - (parseFloat(yesterdayCash.value) || 0)).toFixed(2));
+    return Number(((parseFloat(countedClosingCash.value) || 0) + todayCashOutflows.value - (parseFloat(yesterdayCash.value) || 0) - otherCashReceipts.value).toFixed(2));
 });
 
 const sales = ref({
@@ -81,7 +84,8 @@ const totalSales = computed(() =>
         (parseFloat(sales.value.bkash_sales) || 0) +
         (parseFloat(sales.value.nagad_sales) || 0) +
         (parseFloat(sales.value.card_bank_sales) || 0) +
-        (parseFloat(sales.value.other_sales) || 0)
+        (parseFloat(sales.value.other_sales) || 0) +
+        todayCreditSales.value
     ).toFixed(2))
 );
 
@@ -367,6 +371,7 @@ const saveAll = () => {
                 <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
                     <div class="text-xs text-slate-400">মোট সেল</div>
                     <div class="text-lg sm:text-2xl font-bold text-emerald-400 tabular-nums mt-1">{{ fmt(totalSales) }}</div>
+                    <div v-if="todayCreditSales > 0" class="text-[10px] text-amber-400 mt-0.5 tabular-nums">বাকি বিক্রি সহ: {{ fmt(todayCreditSales) }}</div>
                 </div>
                 <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
                     <div class="text-xs text-slate-400">লাভ-লসের খরচ</div>
@@ -382,11 +387,20 @@ const saveAll = () => {
 
             <!-- STEP 1: COMPACT CASH & SALES BAR -->
             <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
-                <div class="flex items-center justify-between">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                     <h2 class="text-sm font-bold text-white">১. সেল বের করুন (ক্যাশ ড্রয়ার)</h2>
-                    <button type="button" @click="showDigitalSales = !showDigitalSales" class="text-xs text-amber-400 hover:underline cursor-pointer">
-                        {{ showDigitalSales ? 'ডিজিটাল লুকান' : '+ বিকাশ / নগদ / কার্ড' }}
-                    </button>
+                    <div class="flex items-center gap-3 text-xs">
+                        <Link :href="`/credit-parties?date=${selectedDate}`" class="text-slate-300 hover:text-amber-400 hover:underline">
+                            বাকি খাতা ({{ fmt(todayCreditSales) }})
+                        </Link>
+                        <button type="button" @click="showDigitalSales = !showDigitalSales" class="text-amber-400 hover:underline cursor-pointer">
+                            {{ showDigitalSales ? 'ডিজিটাল লুকান' : '+ বিকাশ / নগদ / কার্ড' }}
+                        </button>
+                    </div>
+                </div>
+                <div v-if="todayCreditSales > 0 || todayDueCollections > 0" class="flex flex-wrap items-center gap-3 text-[11px] px-3 py-2 rounded-xl bg-slate-950 border border-slate-800">
+                    <span v-if="todayCreditSales > 0" class="text-amber-400">আজকের বাকি বিক্রি: <strong class="tabular-nums">{{ fmt(todayCreditSales) }}</strong> (মোট সেলে অটো যোগ)</span>
+                    <span v-if="todayDueCollections > 0" class="text-emerald-400">আজকের বাকি আদায়: <strong class="tabular-nums">{{ fmt(todayDueCollections) }}</strong> (নতুন সেল থেকে অটো বাদ)</span>
                 </div>
                 <div class="grid grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs items-end">
                     <div>

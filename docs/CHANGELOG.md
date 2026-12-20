@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2026-12-20] — Customer / Party Credit Ledger (বাকি খাতা — দোকানদার ও পার্টি)
+
+**What:**
+- Added `credit_parties` and `credit_party_transactions` tables (`2026_12_20_000001_create_credit_parties_tables.php`), models (`CreditParty`, `CreditPartyTransaction`), service (`CreditPartyService`), controller (`CreditPartyController`), and mobile-first Bangla page (`resources/js/Pages/CreditParties/Index.vue`) accessible at `/credit-parties` and from the `আরও` menu.
+- Today's party due bills (`due_bill`) automatically add into today's Total Sales in `CashReconciliationService`, `ProfitLossService`, `DashboardController`, `ProfitCalculatorController`, and `DailySummaryController`.
+- Later due collections (`collection`) credit the chosen financial account as `other_cash_receipts` (`reference_type = CreditPartyTransaction::class`), automatically excluded from new cash sales to prevent double-counting.
+- Full immutable void/reversal support (`POST /credit-parties/transactions/{transaction}/void`), SW non-cache rule for `/credit-parties`, and regression test suite (`tests/Feature/CreditPartyLedgerTest.php`).
+
+---
+
 ## [2026-12-19] — Fix Staff Creation Blocked by Soft-Deleted Employee ID Collision
 
 **What:**

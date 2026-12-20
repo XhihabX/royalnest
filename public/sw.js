@@ -49,6 +49,7 @@ self.addEventListener('fetch', (event) => {
         url.pathname.startsWith('/consumption') ||
         url.pathname.startsWith('/cash-reconciliation') ||
         url.pathname.startsWith('/suppliers') ||
+        url.pathname.startsWith('/credit-parties') ||
         url.pathname.startsWith('/purchases') ||
         url.pathname.startsWith('/expenses') ||
         url.pathname.startsWith('/ledger') ||

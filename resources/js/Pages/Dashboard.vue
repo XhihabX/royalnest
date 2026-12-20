@@ -115,6 +115,7 @@ const changeDate = (newDate) => {
                 <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5">
                     <div class="text-xs font-medium text-slate-400">সেল</div>
                     <div class="text-xl sm:text-2xl font-bold text-emerald-400 tabular-nums mt-1.5">{{ fmt(overview.sales_total) }}</div>
+                    <div v-if="Number(overview.credit_sales_today || 0) > 0" class="text-[11px] text-amber-400 mt-0.5 tabular-nums">বাকি বিক্রি: {{ fmt(overview.credit_sales_today) }}</div>
                 </div>
 
                 <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5">

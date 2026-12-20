@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Consumption;
+use App\Models\CreditPartyTransaction;
 use App\Models\DailySale;
 use App\Models\Employee;
 use App\Models\EmployeeAttendance;
@@ -31,7 +32,12 @@ class ProfitLossService
                 $q->whereNull('reversal_status')->orWhere('reversal_status', '!=', 'voided');
             })
             ->first();
-        $totalSales = $sale ? (float) $sale->total_sales : 0.00;
+        $creditSales = round((float) CreditPartyTransaction::whereDate('transaction_date', $date)
+            ->where('type', 'due_bill')
+            ->where(fn ($q) => $q->whereNull('reversal_status')->orWhere('reversal_status', '!=', 'voided'))
+            ->sum('amount'), 2);
+
+        $totalSales = round(($sale ? (float) $sale->total_sales : 0.00) + $creditSales, 2);
         $cashSales = $sale ? (float) $sale->cash_sales : 0.00;
         $bkashSales = $sale ? (float) $sale->bkash_sales : 0.00;
         $nagadSales = $sale ? (float) $sale->nagad_sales : 0.00;
@@ -98,6 +104,7 @@ class ProfitLossService
                 'nagad_sales' => $nagadSales,
                 'card_bank_sales' => $cardBankSales,
                 'other_sales' => $otherSales,
+                'credit_sales' => $creditSales,
                 'discrepancy' => $discrepancy,
             ],
             'cost_of_materials' => [
@@ -124,11 +131,16 @@ class ProfitLossService
     {
         $period = CarbonPeriod::create($startDate, $endDate);
 
-        $totalSales = (float) DailySale::whereBetween('sales_date', [$startDate, $endDate])
+        $rangeCreditSales = round((float) CreditPartyTransaction::whereBetween('transaction_date', [$startDate, $endDate])
+            ->where('type', 'due_bill')
+            ->where(fn ($q) => $q->whereNull('reversal_status')->orWhere('reversal_status', '!=', 'voided'))
+            ->sum('amount'), 2);
+
+        $totalSales = round((float) DailySale::whereBetween('sales_date', [$startDate, $endDate])
             ->where(function ($q) {
                 $q->whereNull('reversal_status')->orWhere('reversal_status', '!=', 'voided');
             })
-            ->sum('total_sales');
+            ->sum('total_sales') + $rangeCreditSales, 2);
         $consumptionCost = (float) Consumption::whereBetween('consumption_date', [$startDate, $endDate])->sum('total_cost');
         $consumableCost = $this->consumableAllocationService->getAllocatedCostForRange($startDate, $endDate);
         $operatingExpenses = (float) OperatingExpense::whereBetween('expense_date', [$startDate, $endDate])

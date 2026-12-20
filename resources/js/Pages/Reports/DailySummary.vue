@@ -147,6 +147,7 @@ const handlePrint = () => {
                     <div class="rounded-xl p-3 border" style="background-color: #f0fdf4; border-color: #bbf7d0;">
                         <div class="text-xs font-semibold" style="color: #475569;">সেল</div>
                         <div class="text-lg sm:text-xl font-bold mt-1" style="color: #166534;">{{ fmt(summary.sales_total) }}</div>
+                        <div v-if="Number(summary.credit_sales || 0) > 0" class="text-[10px] mt-0.5" style="color: #475569;">বাকি বিক্রি সহ: {{ fmt(summary.credit_sales) }}</div>
                     </div>
                     <div
                         class="rounded-xl p-3 border"

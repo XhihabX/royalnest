@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AccountTransaction;
+use App\Models\CreditPartyTransaction;
 use App\Models\DailyCashReconciliation;
 use App\Models\DailySale;
 use App\Models\FinancialAccount;
@@ -93,6 +94,17 @@ class CashReconciliationService
 
         $countedClosing = $existing && $existing->counted_closing_cash !== null ? (float) $existing->counted_closing_cash : null;
 
+        // Customer / Party Credit Sales (Due Bills) & Due Collections for this date
+        $todayCreditSales = round((float) CreditPartyTransaction::whereDate('transaction_date', $date)
+            ->where('type', 'due_bill')
+            ->where(fn ($q) => $q->whereNull('reversal_status')->orWhere('reversal_status', '!=', 'voided'))
+            ->sum('amount'), 2);
+
+        $todayDueCollections = round((float) CreditPartyTransaction::whereDate('transaction_date', $date)
+            ->where('type', 'collection')
+            ->where(fn ($q) => $q->whereNull('reversal_status')->orWhere('reversal_status', '!=', 'voided'))
+            ->sum('amount'), 2);
+
         // Estimated Cash Sales formula:
         // Estimated Cash Sales = Closing Cash - Opening Cash - Other Cash Receipts + Cash Payments
         $estimatedCashSales = 0.00;
@@ -100,7 +112,8 @@ class CashReconciliationService
             $estimatedCashSales = round($countedClosing - $openingCash - $otherCashReceipts + $todayCashPayments, 2);
         }
 
-        $estimatedTotalSales = round($estimatedCashSales + $recordedNonCashSales, 2);
+        // Total Sales automatically includes today's Credit Sales (বাকি বিক্রি), while collections never double-count
+        $estimatedTotalSales = round($estimatedCashSales + $recordedNonCashSales + $todayCreditSales, 2);
         $diff = round($estimatedCashSales - $recordedCashSales, 2);
 
         // Generate warnings
@@ -130,6 +143,8 @@ class CashReconciliationService
             'estimated_cash_sales' => $estimatedCashSales,
             'today_recorded_cash_sales' => $recordedCashSales,
             'recorded_non_cash_sales' => $recordedNonCashSales,
+            'today_credit_sales' => $todayCreditSales,
+            'today_due_collections' => $todayDueCollections,
             'estimated_total_sales' => $estimatedTotalSales,
             'reconciliation_difference' => $diff,
             'warnings' => $warnings,

@@ -208,6 +208,8 @@ class DailySummaryController extends Controller
                 'bkash_sales' => round((float) ($pnl['sales']['bkash_sales'] ?? 0.0), 2),
                 'nagad_sales' => round((float) ($pnl['sales']['nagad_sales'] ?? 0.0), 2),
                 'card_bank_sales' => round((float) ($pnl['sales']['card_bank_sales'] ?? 0.0), 2),
+                'credit_sales' => round((float) ($cashRec['today_credit_sales'] ?? 0.0), 2),
+                'due_collections' => round((float) ($cashRec['today_due_collections'] ?? 0.0), 2),
                 'estimated_cash_sales' => round((float) $cashRec['estimated_cash_sales'], 2),
                 'staff_salary_accrued' => round((float) ($pnl['operating_costs']['salary_cost'] ?? 0.0), 2),
                 'pnl_cost' => round($pnlCost, 2),
