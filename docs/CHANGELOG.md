@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2026-12-20] — Royal Emerald Theme Overhaul & Universal Instant Field Voice Input
+
+**What:**
+1. **Royal Emerald Calm Theme System** (`resources/css/app.css`, `resources/js/Composables/useTheme.js`):
+   - Redesigned all 3 themes into a clutter-free 2-color editorial palette: **Cream + Dark Emerald Green** (`warm-paper`), **Soft White + Dark Emerald Green text/accents** (`soft-neutral`), and **Calm Charcoal + Soft Emerald** (`soft-charcoal`), harmonizing all secondary accents and keeping soft muted rose solely for due/loss/void states.
+2. **Universal Instant Field Voice Input** (`resources/js/Composables/useUniversalFieldVoice.js`, `resources/js/Layouts/AppLayout.vue`, `resources/js/Components/Voice/VoiceField.vue`):
+   - Automatically attaches a crisp, zero-reparenting inline mic icon inside the right edge of every eligible text, number, search, phone, and textarea field across all 33 pages and modals (skipping password/date/readonly/existing `VoiceField`).
+   - Supports instant live interim Bangla/English speech, automatic Bangla spoken word-number parsing (`পাঁচশো` → `500`, `বারোশো` → `1200`, `সাড়ে তিন` → `3.5`) for numeric inputs, clean digit extraction for phone inputs, and seamless single-tap switching between fields.
+
+---
+
 ## [2026-12-20] — Customer / Party Credit Ledger (বাকি খাতা — দোকানদার ও পার্টি)
 
 **What:**

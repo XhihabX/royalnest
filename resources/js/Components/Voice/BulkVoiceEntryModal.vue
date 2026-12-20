@@ -276,6 +276,7 @@ const confirmSaveNow = () => {
                     <div class="flex-1 space-y-2">
                         <textarea
                             v-model="rawText"
+                            data-no-voice
                             @keydown="onInputKeydown"
                             :rows="mode === 'single' ? 2 : 3"
                             :placeholder="mode === 'single' ? '১টি আইটেম বলুন বা লিখুন: যেমন “চাল ১০ কেজি ১২০০ টাকা”' : 'অনেকগুলো একসাথে লিখুন বা পেস্ট করুন (প্রতি লাইনে একটি)...'"

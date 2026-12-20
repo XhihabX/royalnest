@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import { Mic, MicOff } from 'lucide-vue-next';
+import { bnToEnDigits, normalizeSpokenNumbers } from '@/Composables/parseBulkVoiceText';
 
 const props = defineProps({
     modelValue: [String, Number],
@@ -57,31 +58,41 @@ const toggle = () => {
     recognition = new SpeechRecognition();
     recognition.lang = props.lang;
     recognition.continuous = false;
-    recognition.interimResults = false;
+    recognition.interimResults = true;
 
     recognition.onstart = () => {
         isListening.value = true;
     };
 
     recognition.onresult = (event) => {
-        const spoken = event.results?.[0]?.[0]?.transcript?.trim() || '';
+        let finalText = '';
+        let interimText = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+            const chunk = event.results[i][0]?.transcript || '';
+            if (event.results[i].isFinal) {
+                finalText += chunk;
+            } else {
+                interimText += chunk;
+            }
+        }
+        const spoken = (finalText || interimText).trim();
         if (!spoken) return;
 
         let value = spoken;
         if (props.mode === 'number') {
-            const norm = normalizeDigits(spoken);
-            const match = norm.match(/\d+(?:\.\d+)?/);
+            const norm = normalizeSpokenNumbers(spoken);
+            const match = norm.match(/-?\d+(?:\.\d+)?/);
             value = match ? parseFloat(match[0]) : '';
         } else if (props.mode === 'phone') {
-            const norm = normalizeDigits(spoken);
+            const norm = bnToEnDigits(spoken);
             value = norm.replace(/[^\d+]/g, '');
-        } else if (props.append && props.modelValue) {
+        } else if (props.append && props.modelValue && finalText) {
             value = `${props.modelValue} ${spoken}`.trim();
         }
 
         if (value !== '') {
             emit('update:modelValue', value);
-            emit('spoken', spoken);
+            if (finalText) emit('spoken', spoken);
         }
     };
 
@@ -107,7 +118,7 @@ const toggle = () => {
         @click="toggle"
         :title="isListening ? 'শুনছি... বন্ধ করতে চাপ দিন' : title"
         :class="[
-            'inline-flex items-center justify-center rounded-lg transition shrink-0 cursor-pointer border',
+            'rn-explicit-voice inline-flex items-center justify-center rounded-lg transition shrink-0 cursor-pointer border',
             isListening
                 ? 'bg-rose-500 text-white border-rose-400 animate-pulse shadow-md shadow-rose-500/30 p-1.5'
                 : 'bg-amber-500/10 hover:bg-amber-500/25 text-amber-400 border-amber-500/30 p-1.5'

@@ -37,6 +37,7 @@ import {
     DollarSign,
 } from 'lucide-vue-next';
 import { useTheme } from '../Composables/useTheme';
+import { mountUniversalFieldVoice } from '../Composables/useUniversalFieldVoice';
 
 defineProps({
     title: String,
@@ -62,15 +63,22 @@ const closeDropdowns = (e) => {
     }
 };
 
+let unmountFieldVoice = null;
+
 onMounted(() => {
     if (typeof window !== 'undefined') {
         window.addEventListener('click', closeDropdowns);
+        unmountFieldVoice = mountUniversalFieldVoice();
     }
 });
 
 onUnmounted(() => {
     if (typeof window !== 'undefined') {
         window.removeEventListener('click', closeDropdowns);
+    }
+    if (unmountFieldVoice) {
+        unmountFieldVoice();
+        unmountFieldVoice = null;
     }
 });
 
