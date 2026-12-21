@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2026-12-21] — Header Quick Sidebar & Mobile Top Shortcut Bar
+
+**What:**
+- Added a top-left **Quick Sidebar (`PanelLeft`)** trigger next to the Royal Nest logo in `resources/js/Layouts/AppLayout.vue` opening a left slide-over drawer with key shortcuts (হোম, আজকের বাজার ও এন্ট্রি, স্টাফ তালিকা, আজকের হাজিরা, বাকি খাতা, দৈনিক সেল, দোকান খরচ, লাভ-ক্ষতি হিসাব, মালপত্র ও স্টক, মহাজন ও বাকি হিসাব, দৈনিক রিপোর্ট).
+- Added a slim, horizontally scrollable **Mobile Top Quick-Shortcut Bar** (`md:hidden`) directly under the top header for 1-tap access without needing the bottom menu drawer, plus `animate-slide-in-left` and `no-scrollbar` utilities in `resources/css/app.css`.
+
+---
+
 ## [2026-12-21] — Universal Voice Search Command Bar, Bangla Party Categories & Party Dining-Due Offset
 
 **What:**

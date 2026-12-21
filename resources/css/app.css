@@ -576,3 +576,26 @@ input:focus, select:focus, textarea:focus {
 .animate-slide-up {
     animation: slideUp 180ms ease-out;
 }
+
+@keyframes slideInLeft {
+    from {
+        transform: translateX(-24px);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+.animate-slide-in-left {
+    animation: slideInLeft 180ms ease-out;
+}
+
+.no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}

@@ -37,6 +37,7 @@ import {
     DollarSign,
     Search,
     Mic,
+    PanelLeft,
 } from 'lucide-vue-next';
 import { useTheme } from '../Composables/useTheme';
 import { mountUniversalFieldVoice } from '../Composables/useUniversalFieldVoice';
@@ -58,6 +59,7 @@ const unmarkedStaffCount = computed(() => page.props.unmarked_staff_count || 0);
 const { themes, currentTheme, setTheme, cycleTheme, activeThemeMeta } = useTheme();
 
 const showMobileMenu = ref(false);
+const showQuickSidebar = ref(false);
 const showMoreDropdown = ref(false);
 const showUniversalSearch = ref(false);
 const searchAutoVoice = ref(false);
@@ -71,6 +73,10 @@ const handleGlobalShortcut = (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         openSearch(false);
+    } else if (e.key === 'Escape') {
+        showQuickSidebar.value = false;
+        showMobileMenu.value = false;
+        showMoreDropdown.value = false;
     }
 };
 
@@ -107,6 +113,32 @@ const coreNav = computed(() => [
     { label: 'স্টক', href: '/products', icon: Boxes },
     { label: 'স্টাফ', href: '/employees', icon: Users, badge: unmarkedStaffCount.value > 0 ? unmarkedStaffCount.value : null },
     { label: 'হিসাব', href: '/calculator', icon: Calculator },
+    { label: 'রিপোর্ট', href: '/reports/daily-summary', icon: FileText },
+]);
+
+const quickSidebarItems = computed(() => [
+    { label: 'হোম ড্যাশবোর্ড', href: '/', icon: LayoutDashboard },
+    { label: 'আজকের বাজার ও এন্ট্রি', href: '/daily-costs', icon: PlusCircle },
+    { label: 'স্টাফ তালিকা', href: '/employees', icon: Users, badge: unmarkedStaffCount.value > 0 ? unmarkedStaffCount.value : null },
+    { label: 'আজকের হাজিরা', href: '/employees/attendance/bulk', icon: CalendarCheck, badge: unmarkedStaffCount.value > 0 ? unmarkedStaffCount.value : null },
+    { label: 'বাকি খাতা (পার্টি)', href: '/credit-parties', icon: ShoppingBag },
+    { label: 'দৈনিক সেল', href: '/sales', icon: TrendingUp },
+    { label: 'দোকান খরচ', href: '/expenses', icon: Receipt },
+    { label: 'লাভ-ক্ষতি হিসাব', href: '/calculator', icon: Calculator },
+    { label: 'মালপত্র ও স্টক', href: '/products', icon: Boxes },
+    { label: 'মহাজন ও বাকি হিসাব', href: '/suppliers/active', icon: Store },
+    { label: 'দৈনিক রিপোর্ট (ইমেজ)', href: '/reports/daily-summary', icon: FileText },
+]);
+
+const mobileTopBarItems = computed(() => [
+    { label: 'আজকের বাজার', href: '/daily-costs', icon: PlusCircle },
+    { label: 'স্টাফ', href: '/employees', icon: Users, badge: unmarkedStaffCount.value > 0 ? unmarkedStaffCount.value : null },
+    { label: 'বাকি খাতা', href: '/credit-parties', icon: ShoppingBag },
+    { label: 'দৈনিক সেল', href: '/sales', icon: TrendingUp },
+    { label: 'খরচ', href: '/expenses', icon: Receipt },
+    { label: 'হিসাব', href: '/calculator', icon: Calculator },
+    { label: 'মহাজন', href: '/suppliers/active', icon: Store },
+    { label: 'স্টক', href: '/products', icon: Boxes },
     { label: 'রিপোর্ট', href: '/reports/daily-summary', icon: FileText },
 ]);
 
@@ -168,13 +200,28 @@ const handleLogout = () => {
         <!-- Single-Row Calm Top Bar -->
         <header class="sticky top-0 z-40 border-b border-slate-800 bg-slate-900/95 backdrop-blur-sm print:hidden">
             <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3">
-                <!-- Brand -->
-                <Link href="/" class="flex items-center gap-2.5 shrink-0">
-                    <div class="w-8 h-8 rounded-lg bg-amber-500 flex items-center justify-center">
-                        <UtensilsCrossed class="w-4 h-4 text-slate-950" />
-                    </div>
-                    <span class="text-sm sm:text-base font-bold tracking-tight text-white">Royal Nest</span>
-                </Link>
+                <!-- Quick Sidebar Trigger + Brand -->
+                <div class="flex items-center gap-2 shrink-0">
+                    <button
+                        type="button"
+                        @click="showQuickSidebar = true"
+                        class="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-800 bg-slate-950 hover:bg-slate-800 text-slate-200 transition cursor-pointer relative"
+                        title="কুইক সাইডবার খুলুন"
+                        aria-label="কুইক সাইডবার খুলুন"
+                    >
+                        <PanelLeft class="w-4 h-4 text-amber-400" />
+                        <span
+                            v-if="unmarkedStaffCount > 0"
+                            class="w-2 h-2 rounded-full bg-rose-500 absolute top-1.5 right-1.5"
+                        ></span>
+                    </button>
+                    <Link href="/" class="flex items-center gap-2 shrink-0">
+                        <div class="w-8 h-8 rounded-lg bg-amber-500 flex items-center justify-center">
+                            <UtensilsCrossed class="w-4 h-4 text-slate-950" />
+                        </div>
+                        <span class="text-sm sm:text-base font-bold tracking-tight text-white">Royal Nest</span>
+                    </Link>
+                </div>
 
                 <!-- Desktop Navigation (6 Core + 1 Single 'আরও' Dropdown) -->
                 <nav class="hidden md:flex items-center gap-1 more-dropdown-container">
@@ -275,6 +322,36 @@ const handleLogout = () => {
                     >
                         <LogOut class="w-4 h-4" />
                     </button>
+                </div>
+            </div>
+
+            <!-- Mobile Top Quick-Shortcut Bar (1-tap access to key sections) -->
+            <div class="md:hidden border-t border-slate-800/80 bg-slate-900/90">
+                <div class="flex items-center gap-1.5 px-3 py-2 overflow-x-auto no-scrollbar">
+                    <Link
+                        v-for="item in mobileTopBarItems"
+                        :key="item.href"
+                        :href="item.href"
+                        prefetch
+                        :class="[
+                            'shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition',
+                            isActive(item.href)
+                                ? 'bg-amber-500 border-amber-500 text-white font-semibold'
+                                : 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white'
+                        ]"
+                    >
+                        <component :is="item.icon" class="w-3.5 h-3.5 shrink-0" />
+                        <span>{{ item.label }}</span>
+                        <span
+                            v-if="item.badge"
+                            :class="[
+                                'px-1.5 py-0.2 rounded-full text-[10px] font-semibold',
+                                isActive(item.href) ? 'bg-white/20 text-white' : 'bg-rose-500/15 text-rose-400'
+                            ]"
+                        >
+                            {{ $bn(item.badge) }}
+                        </span>
+                    </Link>
                 </div>
             </div>
         </header>
@@ -419,6 +496,109 @@ const handleLogout = () => {
                 </div>
             </div>
         </div>
+        <!-- Left Slide-Over Quick Sidebar -->
+        <div
+            v-if="showQuickSidebar"
+            class="fixed inset-0 z-50 flex bg-slate-950/75 backdrop-blur-xs print:hidden"
+            @click.self="showQuickSidebar = false"
+        >
+            <aside class="w-72 max-w-[84vw] h-full bg-slate-900 border-r border-slate-800 flex flex-col animate-slide-in-left shadow-2xl">
+                <div class="flex items-center justify-between px-4 h-14 border-b border-slate-800 shrink-0">
+                    <div class="flex items-center gap-2">
+                        <div class="w-7 h-7 rounded-lg bg-amber-500 flex items-center justify-center">
+                            <UtensilsCrossed class="w-3.5 h-3.5 text-slate-950" />
+                        </div>
+                        <div>
+                            <div class="text-sm font-bold text-white leading-tight">কুইক শর্টকাট</div>
+                            <div class="text-[10px] text-slate-400">Royal Nest মেনু</div>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        @click="showQuickSidebar = false"
+                        class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+                        aria-label="সাইডবার বন্ধ করুন"
+                    >
+                        <X class="w-5 h-5" />
+                    </button>
+                </div>
+
+                <div class="flex-1 overflow-y-auto p-3 space-y-1">
+                    <Link
+                        v-for="item in quickSidebarItems"
+                        :key="item.href"
+                        :href="item.href"
+                        prefetch
+                        @click="showQuickSidebar = false"
+                        :class="[
+                            'flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition border',
+                            isActive(item.href)
+                                ? 'bg-amber-500 border-amber-500 text-white font-semibold'
+                                : 'bg-slate-950/70 border-slate-800/80 text-slate-200 hover:bg-slate-800 hover:text-white'
+                        ]"
+                    >
+                        <span class="flex items-center gap-2.5 min-w-0">
+                            <component :is="item.icon" class="w-4 h-4 shrink-0" />
+                            <span class="truncate">{{ item.label }}</span>
+                        </span>
+                        <span
+                            v-if="item.badge"
+                            :class="[
+                                'px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0',
+                                isActive(item.href) ? 'bg-white/20 text-white' : 'bg-rose-500/15 text-rose-400'
+                            ]"
+                        >
+                            {{ $bn(item.badge) }}
+                        </span>
+                    </Link>
+                </div>
+
+                <div class="p-3 border-t border-slate-800 space-y-2.5 shrink-0">
+                    <button
+                        type="button"
+                        @click="showQuickSidebar = false; showMobileMenu = true"
+                        class="md:hidden w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-800 bg-slate-950 hover:bg-slate-800 text-xs font-semibold text-slate-200 transition cursor-pointer"
+                    >
+                        <Menu class="w-3.5 h-3.5" />
+                        <span>সব মেনু দেখুন</span>
+                    </button>
+
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button
+                            v-for="th in themes"
+                            :key="th.id"
+                            type="button"
+                            @click="setTheme(th.id)"
+                            :class="[
+                                'px-2 py-1.5 rounded-lg border text-[11px] flex items-center justify-center gap-1.5 transition cursor-pointer',
+                                currentTheme === th.id
+                                    ? 'bg-slate-800 border-amber-500/60 text-white font-semibold'
+                                    : 'bg-slate-950 border-slate-800 text-slate-300'
+                            ]"
+                        >
+                            <span class="w-2.5 h-2.5 rounded-full border border-slate-600 shrink-0" :style="{ backgroundColor: th.swatch }"></span>
+                            <span>{{ th.labelBn }}</span>
+                        </button>
+                    </div>
+
+                    <div v-if="authUser" class="flex items-center justify-between pt-1">
+                        <div class="min-w-0">
+                            <div class="text-xs font-semibold text-white truncate">{{ authUser.name }}</div>
+                            <div class="text-[10px] text-slate-400 truncate">{{ authUser.email }}</div>
+                        </div>
+                        <button
+                            type="button"
+                            @click="handleLogout"
+                            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-800 bg-rose-950 text-rose-300 text-[11px] font-semibold cursor-pointer shrink-0"
+                        >
+                            <LogOut class="w-3.5 h-3.5" />
+                            <span>লগআউট</span>
+                        </button>
+                    </div>
+                </div>
+            </aside>
+        </div>
+
         <!-- Universal Instant Voice & Text Search Modal -->
         <UniversalSearchModal v-model="showUniversalSearch" :auto-voice="searchAutoVoice" />
     </div>
