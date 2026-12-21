@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2026-12-21] — Confirmed Staff Attendance Shortcut (Present, Half, Double, Absent + Custom Amount)
+
+**What:**
+- Replaced accidental 1-click attendance shortcuts on `Employees/Index.vue` with a compact **Confirm Attendance** modal supporting **`আছে` | `হাফ` | `ডাবল (২x)` | `আসেনি`**, per-day shift selection (`সকাল` | `বিকাল / রাত` | `পুরো দিন (১২ ঘ.)`), and an optional custom daily wage amount override.
+- Updated `EmployeeService::markAttendance()` to cleanly update a single per-day attendance record without creating duplicate rows when switching shifts on the same date.
+
+---
+
 ## [2026-12-21] — Per-Day Shift Confirmation (Morning, Evening, Full Day & One-Day Double Duty)
 
 **What:**

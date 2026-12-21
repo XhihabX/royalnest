@@ -154,18 +154,28 @@ class EmployeeService
         ?string $shift = null,
         ?float $wageAmount = null
     ): EmployeeAttendance {
-        $attendance = EmployeeAttendance::updateOrCreate(
-            [
-                'employee_id' => $employeeId,
-                'attendance_date' => $date,
-                'shift' => $shift,
-            ],
-            [
+        $existing = EmployeeAttendance::where('employee_id', $employeeId)
+            ->whereDate('attendance_date', $date)
+            ->first();
+
+        if ($existing) {
+            $existing->update([
+                'shift' => $shift ?? $existing->shift ?? 'morning',
                 'status' => $status,
                 'wage_amount' => $wageAmount,
                 'notes' => $notes,
-            ]
-        );
+            ]);
+            $attendance = $existing->fresh();
+        } else {
+            $attendance = EmployeeAttendance::create([
+                'employee_id' => $employeeId,
+                'attendance_date' => $date,
+                'shift' => $shift ?? 'morning',
+                'status' => $status,
+                'wage_amount' => $wageAmount,
+                'notes' => $notes,
+            ]);
+        }
 
         Cache::forget("rn_unmarked_staff_{$date}");
 

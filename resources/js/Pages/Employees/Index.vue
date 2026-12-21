@@ -205,25 +205,68 @@ const viewFullImage = (url, title) => {
     showImageModal.value = true;
 };
 
-const markAttendance = (emp, st, explicitShift = null) => {
-    const empId = typeof emp === 'object' ? emp.id : emp;
-    let shiftToUse = explicitShift;
-    if (!shiftToUse && typeof emp === 'object') {
-        shiftToUse = emp.assigned_shift === 'both' ? 'morning' : (emp.assigned_shift || 'morning');
+// Quick Attendance Confirmation Modal (prevents accidental 1-click saves)
+const showAttConfirmModal = ref(false);
+const attTargetEmp = ref(null);
+const attForm = useForm({
+    employee_id: '',
+    attendance_date: '',
+    status: 'present',
+    shift: 'morning',
+    wage_amount: '',
+    notes: '',
+});
+
+const openAttendanceConfirm = (emp, preset) => {
+    attTargetEmp.value = emp;
+    attForm.clearErrors();
+    const existing = emp.attendances?.[0];
+    const prefShift = emp.assigned_shift === 'both' ? 'full_day' : (emp.assigned_shift || 'morning');
+    const baseShift = ['morning', 'evening', 'full_day'].includes(prefShift) ? prefShift : 'morning';
+
+    attForm.employee_id = emp.id;
+    attForm.attendance_date = currentDate.value;
+    if (preset === 'double') {
+        attForm.status = 'present';
+        attForm.shift = 'double';
+    } else {
+        attForm.status = preset; // 'present' | 'half_day' | 'absent'
+        attForm.shift = existing && existing.shift && existing.shift !== 'double' ? existing.shift : baseShift;
     }
-    router.post('/employees/attendance', {
-        employee_id: empId,
-        attendance_date: currentDate.value,
-        status: st,
-        shift: shiftToUse,
-    }, { preserveScroll: true });
+    attForm.wage_amount = existing && existing.wage_amount !== null && existing.wage_amount !== undefined && preset === getShortcutState(emp)
+        ? String(existing.wage_amount)
+        : '';
+    attForm.notes = existing?.notes || '';
+    showAttConfirmModal.value = true;
 };
 
-const getAttendanceStatus = (emp) => {
-    if (emp.attendances && emp.attendances.length > 0) {
-        return emp.attendances[0].status;
+const attAutoWage = computed(() => {
+    if (!attTargetEmp.value) return 0;
+    const base = attTargetEmp.value.salary_type === 'monthly'
+        ? Number(attTargetEmp.value.agreed_salary || 0) / 30
+        : Number(attTargetEmp.value.agreed_salary || 0);
+    if (attForm.status === 'present') {
+        return Math.round(attForm.shift === 'double' ? base * 2 : base);
     }
-    return 'none';
+    if (attForm.status === 'half_day') return Math.round(base * 0.5);
+    return 0;
+});
+
+const confirmMarkAttendance = () => {
+    attForm.post('/employees/attendance', {
+        preserveScroll: true,
+        onSuccess: () => {
+            showAttConfirmModal.value = false;
+            attTargetEmp.value = null;
+        },
+    });
+};
+
+const getShortcutState = (emp) => {
+    const att = emp.attendances?.[0];
+    if (!att) return 'none';
+    if (att.status === 'present' && att.shift === 'double') return 'double';
+    return att.status;
 };
 
 const deleteEmployee = (emp) => {
@@ -553,10 +596,13 @@ const getShiftLabel = (val) => {
 
                                 <td class="px-3 py-3.5 text-center">
                                     <div class="inline-flex rounded-xl border border-slate-800 p-0.5 bg-slate-950 gap-0.5">
-                                        <button type="button" @click="markAttendance(emp, 'present')" :class="['px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer', getAttendanceStatus(emp) === 'present' ? 'bg-emerald-600 text-white shadow' : 'text-slate-400 hover:text-white']" title="আছে">আছে</button>
-                                        <button type="button" @click="markAttendance(emp, 'half_day')" :class="['px-2 py-1 rounded-lg text-xs font-bold transition cursor-pointer', getAttendanceStatus(emp) === 'half_day' ? 'bg-amber-600 text-white shadow' : 'text-slate-400 hover:text-white']" title="হাফ ডে">হাফ</button>
-                                        <button type="button" @click="markAttendance(emp, 'leave')" :class="['px-2 py-1 rounded-lg text-xs font-bold transition cursor-pointer', getAttendanceStatus(emp) === 'leave' ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white']" title="ছুটি">ছুটি</button>
-                                        <button type="button" @click="markAttendance(emp, 'absent')" :class="['px-2 py-1 rounded-lg text-xs font-bold transition cursor-pointer', getAttendanceStatus(emp) === 'absent' ? 'bg-rose-600 text-white shadow' : 'text-slate-400 hover:text-white']" title="আসেনি">নাই</button>
+                                        <button type="button" @click="openAttendanceConfirm(emp, 'present')" :class="['px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer', getShortcutState(emp) === 'present' ? 'bg-emerald-600 text-white shadow' : 'text-slate-400 hover:text-white']" title="আছে (১ শিফট / ১২ ঘণ্টা)">আছে</button>
+                                        <button type="button" @click="openAttendanceConfirm(emp, 'half_day')" :class="['px-2 py-1 rounded-lg text-xs font-bold transition cursor-pointer', getShortcutState(emp) === 'half_day' ? 'bg-amber-600 text-white shadow' : 'text-slate-400 hover:text-white']" title="হাফ ডে">হাফ</button>
+                                        <button type="button" @click="openAttendanceConfirm(emp, 'double')" :class="['px-2 py-1 rounded-lg text-xs font-bold transition cursor-pointer', getShortcutState(emp) === 'double' ? 'bg-amber-500 text-white shadow' : 'text-slate-400 hover:text-white']" title="ডাবল ডিউটি (২x)">ডাবল</button>
+                                        <button type="button" @click="openAttendanceConfirm(emp, 'absent')" :class="['px-2 py-1 rounded-lg text-xs font-bold transition cursor-pointer', getShortcutState(emp) === 'absent' ? 'bg-rose-600 text-white shadow' : 'text-slate-400 hover:text-white']" title="আসেনি">আসেনি</button>
+                                    </div>
+                                    <div v-if="emp.attendances?.[0]?.wage_amount !== null && emp.attendances?.[0]?.wage_amount !== undefined" class="text-[10px] text-amber-400 font-semibold mt-1 tabular-nums">
+                                        কাস্টম: {{ $tk(emp.attendances[0].wage_amount) }}
                                     </div>
                                 </td>
 
@@ -814,6 +860,72 @@ const getShiftLabel = (val) => {
                         <button type="button" @click="showEmployeeModal = false" class="px-4 py-2 rounded-xl text-slate-400 hover:text-white cursor-pointer">বাদ দিন</button>
                         <button type="submit" :disabled="empForm.processing" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold shadow-lg transition cursor-pointer">
                             {{ editingEmployeeId ? 'আপডেট করুন' : 'স্টাফ সেভ করুন' }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Confirm Attendance Shortcut Modal (prevents accidental 1-click saves + supports custom amount) -->
+        <div v-if="showAttConfirmModal && attTargetEmp" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/80 p-0 sm:p-4" @click.self="showAttConfirmModal = false">
+            <div class="w-full sm:max-w-md bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-2xl p-5 space-y-4 animate-slide-up">
+                <div class="flex items-center justify-between pb-2.5 border-b border-slate-800">
+                    <div>
+                        <h3 class="text-base font-bold text-white">হাজিরা নিশ্চিত করুন</h3>
+                        <p class="text-xs text-slate-400">{{ attTargetEmp.name }} ({{ attTargetEmp.role }}) • <span class="font-mono">{{ currentDate }}</span></p>
+                    </div>
+                    <button type="button" @click="showAttConfirmModal = false" class="p-1 text-slate-400 hover:text-white cursor-pointer"><X class="w-5 h-5" /></button>
+                </div>
+
+                <form @submit.prevent="confirmMarkAttendance" class="space-y-3.5 text-xs sm:text-sm">
+                    <!-- 4 Attendance Options -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1.5">হাজিরার ধরন</label>
+                        <div class="grid grid-cols-4 gap-1.5">
+                            <button type="button" @click="attForm.status = 'present'; if (attForm.shift === 'double') attForm.shift = 'morning';" :class="['py-2 rounded-xl border text-xs font-bold cursor-pointer transition', (attForm.status === 'present' && attForm.shift !== 'double') ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-950 border-slate-800 text-slate-300']">আছে</button>
+                            <button type="button" @click="attForm.status = 'half_day'; if (attForm.shift === 'double') attForm.shift = 'morning';" :class="['py-2 rounded-xl border text-xs font-bold cursor-pointer transition', attForm.status === 'half_day' ? 'bg-amber-600 text-white border-amber-600' : 'bg-slate-950 border-slate-800 text-slate-300']">হাফ</button>
+                            <button type="button" @click="attForm.status = 'present'; attForm.shift = 'double';" :class="['py-2 rounded-xl border text-xs font-bold cursor-pointer transition', (attForm.status === 'present' && attForm.shift === 'double') ? 'bg-amber-500 text-white border-amber-500' : 'bg-slate-950 border-slate-800 text-slate-300']">ডাবল (২x)</button>
+                            <button type="button" @click="attForm.status = 'absent'; attForm.wage_amount = '';" :class="['py-2 rounded-xl border text-xs font-bold cursor-pointer transition', attForm.status === 'absent' ? 'bg-rose-600 text-white border-rose-600' : 'bg-slate-950 border-slate-800 text-slate-300']">আসেনি</button>
+                        </div>
+                    </div>
+
+                    <!-- Shift Selector (for Present / Half Day) -->
+                    <div v-if="attForm.status !== 'absent' && attForm.shift !== 'double'">
+                        <label class="block text-xs font-semibold text-slate-300 mb-1.5">আজকের শিফট</label>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button type="button" @click="attForm.shift = 'morning'" :class="['py-2 rounded-xl border text-xs font-semibold cursor-pointer', attForm.shift === 'morning' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-950 border-slate-800 text-slate-300']">সকাল</button>
+                            <button type="button" @click="attForm.shift = 'evening'" :class="['py-2 rounded-xl border text-xs font-semibold cursor-pointer', attForm.shift === 'evening' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-950 border-slate-800 text-slate-300']">বিকাল / রাত</button>
+                            <button type="button" @click="attForm.shift = 'full_day'" :class="['py-2 rounded-xl border text-xs font-semibold cursor-pointer', attForm.shift === 'full_day' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-950 border-slate-800 text-slate-300']">পুরো দিন (১২ ঘ.)</button>
+                        </div>
+                    </div>
+
+                    <!-- Custom Wage Amount Override -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="text-xs font-semibold text-slate-300">আজকের হাজিরা টাকা (কাস্টম — ঐচ্ছিক)</label>
+                            <span class="text-[11px] text-amber-400 font-semibold tabular-nums">অটো: {{ $tk(attAutoWage) }}</span>
+                        </div>
+                        <input
+                            v-model="attForm.wage_amount"
+                            type="number"
+                            min="0"
+                            step="any"
+                            :placeholder="`খালি রাখলে ${attAutoWage} টাকা ধরবে`"
+                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white font-semibold tabular-nums"
+                        />
+                        <p class="text-[11px] text-slate-400 mt-1">হাফ বা ফুল না ধরে নির্দিষ্ট কোনো টাকা দিতে চাইলে এখানে লিখুন।</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">নোট (ঐচ্ছিক)</label>
+                        <input v-model="attForm.notes" type="text" placeholder="যেমন: দেরিতে এসেছে বা অতিরিক্ত কাজ" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white" />
+                    </div>
+
+                    <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+                        <button type="button" @click="showAttConfirmModal = false" class="px-4 py-2 rounded-xl text-xs text-slate-400 cursor-pointer">বাদ দিন</button>
+                        <button type="submit" :disabled="attForm.processing" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50">
+                            <CheckCircle2 class="w-4 h-4" />
+                            <span>{{ attForm.processing ? 'সেভ হচ্ছে...' : 'নিশ্চিত করুন' }}</span>
                         </button>
                     </div>
                 </form>
