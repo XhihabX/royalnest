@@ -185,13 +185,18 @@ Route::middleware('auth')->group(function () {
     Route::get('/api/universal-search', [UniversalSearchController::class, 'search'])->name('api.universal-search');
 
     // Customer / Party Credit Ledger (বাকি খাতা — দোকানদার ও পার্টি)
-    Route::get('/credit-parties', [CreditPartyController::class, 'index'])->name('credit-parties.index');
-    Route::post('/credit-parties', [CreditPartyController::class, 'store'])->name('credit-parties.store');
-    Route::put('/credit-parties/{creditParty}', [CreditPartyController::class, 'update'])->name('credit-parties.update');
-    Route::post('/credit-parties/{creditParty}/due', [CreditPartyController::class, 'recordDue'])->name('credit-parties.due');
-    Route::post('/credit-parties/{creditParty}/collect', [CreditPartyController::class, 'recordCollection'])->name('credit-parties.collect');
-    Route::post('/credit-parties/transactions/{transaction}/void', [CreditPartyController::class, 'voidTransaction'])->name('credit-parties.transactions.void');
-    Route::delete('/credit-parties/{creditParty}', [CreditPartyController::class, 'destroy'])->name('credit-parties.destroy');
+    Route::middleware('role:cashier,manager')->group(function () {
+        Route::get('/credit-parties', [CreditPartyController::class, 'index'])->name('credit-parties.index');
+        Route::post('/credit-parties', [CreditPartyController::class, 'store'])->name('credit-parties.store');
+        Route::put('/credit-parties/{creditParty}', [CreditPartyController::class, 'update'])->name('credit-parties.update');
+        Route::post('/credit-parties/{creditParty}/due', [CreditPartyController::class, 'recordDue'])->name('credit-parties.due');
+        Route::post('/credit-parties/{creditParty}/collect', [CreditPartyController::class, 'recordCollection'])->name('credit-parties.collect');
+    });
+
+    Route::middleware('role:manager')->group(function () {
+        Route::post('/credit-parties/transactions/{transaction}/void', [CreditPartyController::class, 'voidTransaction'])->name('credit-parties.transactions.void');
+        Route::delete('/credit-parties/{creditParty}', [CreditPartyController::class, 'destroy'])->name('credit-parties.destroy');
+    });
 
     // Financial Reversals & Voids (Authorized Managers, Admins, Owners)
     Route::middleware('role:manager')->group(function () {

@@ -120,32 +120,23 @@ class ShiftAttendanceReportsAndAccountsTest extends TestCase
             'assigned_shift' => 'both',
         ]);
 
-        // Initially: 1 alert for Morning (Rahim), 1 alert for Evening (Karim), 2 alerts for Both (Salam) = 4 alerts
+        // Under per-day single-shift confirmation, each unmarked active staff produces 1 alert (3 staff = 3 alerts)
         $initialAlerts = $this->employeeService->getMissingAttendanceAlerts($today);
-        $this->assertCount(4, $initialAlerts);
+        $this->assertCount(3, $initialAlerts);
 
         // Record Rahim's morning shift
         $this->employeeService->markAttendance($empMorning->id, $today, 'present', null, 'morning');
 
         $alertsAfterA = $this->employeeService->getMissingAttendanceAlerts($today);
-        $this->assertCount(3, $alertsAfterA);
+        $this->assertCount(2, $alertsAfterA);
         $this->assertFalse(collect($alertsAfterA)->contains('employee_id', $empMorning->id));
 
-        // Record Salam's morning shift: Salam's evening shift alert should still remain
-        $this->employeeService->markAttendance($empBoth->id, $today, 'present', null, 'morning');
+        // Record Salam's full-day shift -> Salam's alert disappears, only Karim remains
+        $this->employeeService->markAttendance($empBoth->id, $today, 'present', null, 'full_day');
 
-        $alertsAfterCMorning = $this->employeeService->getMissingAttendanceAlerts($today);
-        $this->assertCount(2, $alertsAfterCMorning);
-        $salamEveningAlert = collect($alertsAfterCMorning)->firstWhere('employee_id', $empBoth->id);
-        $this->assertNotNull($salamEveningAlert);
-        $this->assertEquals('evening', $salamEveningAlert['missing_shift']);
-
-        // Record Salam's evening shift
-        $this->employeeService->markAttendance($empBoth->id, $today, 'present', null, 'evening');
-
-        $alertsAfterCEvening = $this->employeeService->getMissingAttendanceAlerts($today);
-        $this->assertCount(1, $alertsAfterCEvening);
-        $this->assertEquals($empEvening->id, $alertsAfterCEvening[0]['employee_id']);
+        $alertsAfterC = $this->employeeService->getMissingAttendanceAlerts($today);
+        $this->assertCount(1, $alertsAfterC);
+        $this->assertEquals($empEvening->id, $alertsAfterC[0]['employee_id']);
 
         // Record Karim's evening shift -> zero missing alerts remain
         $this->employeeService->markAttendance($empEvening->id, $today, 'present', null, 'evening');

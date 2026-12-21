@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2026-12-21] — Production Hardening: Credit Party RBAC & Full 143/143 Test Suite Pass
+
+**What:**
+- Restricted `/credit-parties` read/create/due/collect routes to `role:cashier,manager` and restricted `void` & `destroy` routes to `role:manager` in `routes/web.php` to match all other financial reversal/deletion routes.
+- Updated `ShiftAttendanceReportsAndAccountsTest` to align with the per-day single-shift (`পুরো দিন`) attendance alert model — bringing the entire test suite to **143/143 passing**.
+
+---
+
 ## [2026-12-21] — Clear Bangla Page Purpose, Navigation Labels & Guidance
 
 **What:**
