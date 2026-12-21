@@ -336,9 +336,9 @@ class SupplierController extends Controller
     /**
      * Soft delete a supplier to Recycle Bin.
      */
-    public function destroy(Supplier $supplier): RedirectResponse
+    public function destroy(Request $request, Supplier $supplier): RedirectResponse
     {
-        $name = $supplier->company_name;
+        $name = $supplier->name ?: ($supplier->company_name ?: "Supplier #{$supplier->id}");
         $supplier->delete();
 
         AuditLogger::log(
@@ -348,6 +348,11 @@ class SupplierController extends Controller
             module: 'recycle_bin'
         );
 
-        return redirect()->back()->with('success', "Supplier '{$name}' moved to Recycle Bin.");
+        $referer = (string) $request->headers->get('referer', '');
+        if (str_contains($referer, "/suppliers/{$supplier->id}/profile")) {
+            return redirect()->route('suppliers.active')->with('success', "পার্টি '{$name}' রিসাইকেল বিনে পাঠানো হয়েছে।");
+        }
+
+        return redirect()->back()->with('success', "পার্টি '{$name}' রিসাইকেল বিনে পাঠানো হয়েছে।");
     }
 }

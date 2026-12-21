@@ -8,6 +8,7 @@ import {
     Trash2, 
     Boxes, 
     Store, 
+    BookOpen,
     Users, 
     Layers, 
     AlertCircle, 
@@ -20,6 +21,7 @@ const props = defineProps({
     activeTab: String,
     products: Object,
     suppliers: Object,
+    creditParties: Object,
     employees: Object,
     categories: Object,
     counts: Object,
@@ -87,16 +89,33 @@ const handlePurge = (type, id, name) => {
                     type="button"
                     @click="switchTab('suppliers')"
                     :class="[
-                        'px-4 py-2.5 rounded-2xl text-xs font-bold transition flex items-center gap-2 shrink-0 border min-h-[44px]',
+                        'px-4 py-2.5 rounded-2xl text-xs font-bold transition flex items-center gap-2 shrink-0 border min-h-[44px] cursor-pointer',
                         currentTab === 'suppliers'
                             ? 'bg-amber-500 border-amber-500 text-slate-950 font-extrabold shadow-md shadow-amber-500/20'
                             : 'bg-slate-900 border-slate-800 text-slate-300 hover:text-white'
                     ]"
                 >
                     <Store class="w-4 h-4" />
-                    <span>সরবরাহকারী (Suppliers)</span>
+                    <span>মহাজন ও পার্টি</span>
                     <span class="px-2 py-0.5 rounded-full text-[10px] bg-slate-950/60 text-amber-300 font-mono">
-                        {{ counts.suppliers }}
+                        {{ $bn(counts.suppliers || 0) }}
+                    </span>
+                </button>
+
+                <button
+                    type="button"
+                    @click="switchTab('credit_parties')"
+                    :class="[
+                        'px-4 py-2.5 rounded-2xl text-xs font-bold transition flex items-center gap-2 shrink-0 border min-h-[44px] cursor-pointer',
+                        currentTab === 'credit_parties'
+                            ? 'bg-amber-500 border-amber-500 text-slate-950 font-extrabold shadow-md shadow-amber-500/20'
+                            : 'bg-slate-900 border-slate-800 text-slate-300 hover:text-white'
+                    ]"
+                >
+                    <BookOpen class="w-4 h-4" />
+                    <span>বাকি খাতা (পার্টি)</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] bg-slate-950/60 text-amber-300 font-mono">
+                        {{ $bn(counts.credit_parties || 0) }}
                     </span>
                 </button>
 
@@ -196,17 +215,18 @@ const handlePurge = (type, id, name) => {
                         class="p-4 bg-slate-900 border border-slate-800 rounded-2xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
                     >
                         <div>
-                            <span class="text-sm font-bold text-white">{{ s.company_name }}</span>
+                            <span class="text-sm font-bold text-white">{{ s.name || s.company_name }}</span>
+                            <span v-if="s.name && s.company_name && s.company_name !== s.name" class="text-xs text-slate-400 ml-1.5">({{ s.company_name }})</span>
                             <p class="text-xs text-slate-400 mt-1">
-                                ফোন: {{ s.phone }} • বাকি: {{ $tk(s.current_balance) }}
+                                ক্যাটাগরি: {{ s.category || 'সাধারণ' }} • ফোন: {{ s.phone || 'নেই' }} • বাকি: {{ $tk(s.current_balance) }}
                             </p>
                         </div>
 
                         <div class="flex items-center gap-2">
                             <button
                                 type="button"
-                                @click="handleRestore('supplier', s.id, s.company_name)"
-                                class="px-3 py-2 bg-emerald-950/60 hover:bg-emerald-900 border border-emerald-800/80 text-emerald-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 min-h-[40px]"
+                                @click="handleRestore('supplier', s.id, s.name || s.company_name)"
+                                class="px-3 py-2 bg-emerald-950/60 hover:bg-emerald-900 border border-emerald-800/80 text-emerald-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 min-h-[40px] cursor-pointer"
                             >
                                 <RotateCcw class="w-4 h-4" />
                                 <span>পুনরুদ্ধার (Restore)</span>
@@ -214,8 +234,50 @@ const handlePurge = (type, id, name) => {
 
                             <button
                                 type="button"
-                                @click="handlePurge('supplier', s.id, s.company_name)"
-                                class="px-3 py-2 bg-rose-950/60 hover:bg-rose-900 border border-rose-800/80 text-rose-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 min-h-[40px]"
+                                @click="handlePurge('supplier', s.id, s.name || s.company_name)"
+                                class="px-3 py-2 bg-rose-950/60 hover:bg-rose-900 border border-rose-800/80 text-rose-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 min-h-[40px] cursor-pointer"
+                            >
+                                <Trash2 class="w-4 h-4" />
+                                <span>মুছুন (Purge)</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Credit Parties Tab -->
+                <div v-if="currentTab === 'credit_parties'" class="space-y-2.5">
+                    <div v-if="!creditParties?.data?.length" class="p-8 text-center bg-slate-900 border border-slate-800 rounded-2xl">
+                        <Check class="w-8 h-8 text-emerald-400 mx-auto mb-2" />
+                        <p class="text-sm font-semibold text-slate-300">কোনো ডিলিট হওয়া বাকি খাতার পার্টি নেই</p>
+                    </div>
+
+                    <div
+                        v-for="cp in creditParties?.data || []"
+                        :key="cp.id"
+                        class="p-4 bg-slate-900 border border-slate-800 rounded-2xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                    >
+                        <div>
+                            <span class="text-sm font-bold text-white">{{ cp.name }}</span>
+                            <span v-if="cp.shop_name" class="text-xs text-slate-400 ml-1.5">({{ cp.shop_name }})</span>
+                            <p class="text-xs text-slate-400 mt-1">
+                                ফোন: {{ cp.phone || 'নেই' }} • পাওনা বাকি: {{ $tk(cp.current_balance) }}
+                            </p>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <button
+                                type="button"
+                                @click="handleRestore('credit_party', cp.id, cp.name)"
+                                class="px-3 py-2 bg-emerald-950/60 hover:bg-emerald-900 border border-emerald-800/80 text-emerald-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 min-h-[40px] cursor-pointer"
+                            >
+                                <RotateCcw class="w-4 h-4" />
+                                <span>পুনরুদ্ধার (Restore)</span>
+                            </button>
+
+                            <button
+                                type="button"
+                                @click="handlePurge('credit_party', cp.id, cp.name)"
+                                class="px-3 py-2 bg-rose-950/60 hover:bg-rose-900 border border-rose-800/80 text-rose-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 min-h-[40px] cursor-pointer"
                             >
                                 <Trash2 class="w-4 h-4" />
                                 <span>মুছুন (Purge)</span>

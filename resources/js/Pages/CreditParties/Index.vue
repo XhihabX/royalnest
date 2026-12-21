@@ -177,7 +177,10 @@ const voidTxn = (txn) => {
 };
 
 const deleteParty = (p) => {
-    if (!confirm(`"${p.name}" কে তালিকা থেকে বাদ দেবেন?`)) return;
+    const dueWarn = Number(p.current_balance || 0) > 0
+        ? `\n(বর্তমান পাওনা বাকি: ৳${Number(p.current_balance).toLocaleString('bn-BD')})`
+        : '';
+    if (!confirm(`"${p.name}" কে ডিলিট করে রিসাইকেল বিনে পাঠাবেন?${dueWarn}\n(চাইলে পরে রিসাইকেল বিন থেকে আবার ফিরিয়ে আনা যাবে)`)) return;
     router.delete(`/credit-parties/${p.id}`, { preserveScroll: true });
 };
 

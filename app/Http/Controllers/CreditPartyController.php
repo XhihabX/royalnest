@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\CreditParty;
 use App\Models\CreditPartyTransaction;
 use App\Models\FinancialAccount;
+use App\Services\AuditLogger;
 use App\Services\CreditPartyService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -163,12 +164,16 @@ class CreditPartyController extends Controller
 
     public function destroy(CreditParty $creditParty): RedirectResponse
     {
-        if (abs((float) $creditParty->current_balance) > 0.01) {
-            return redirect()->back()->with('error', 'এই পার্টির এখনো বাকি ব্যালেন্স রয়েছে — আগে হিসাব শূন্য করুন।');
-        }
-
+        $name = $creditParty->name;
         $creditParty->delete();
 
-        return redirect()->back()->with('success', 'পার্টি তালিকা থেকে সরানো হয়েছে।');
+        AuditLogger::log(
+            action: 'deleted',
+            description: "Soft deleted credit party '{$name}' to Recycle Bin",
+            entity: $creditParty,
+            module: 'recycle_bin'
+        );
+
+        return redirect()->back()->with('success', "পার্টি '{$name}' রিসাইকেল বিনে পাঠানো হয়েছে।");
     }
 }

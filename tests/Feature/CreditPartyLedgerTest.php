@@ -260,4 +260,65 @@ class CreditPartyLedgerTest extends TestCase
         $this->assertEquals(0.0, (float) $linkedParty->current_balance); // 1200 - 1200
         $this->assertEquals(2000.0, (float) $this->cashAccount->current_balance); // 5000 - 3000 (offset did NOT touch cash!)
     }
+
+    public function test_suppliers_and_credit_parties_soft_delete_and_restore_in_recycle_bin(): void
+    {
+        // Two suppliers with null phone to verify null-phone restore bug is fixed
+        $activeSup = Supplier::create([
+            'name' => 'আলী মসলা ঘর',
+            'category' => 'হলুদ-মরিচ ও মসলা',
+            'status' => 'active',
+            'is_active' => true,
+        ]);
+        $demoSup = Supplier::create([
+            'name' => 'ডেমো পার্টি ১',
+            'category' => 'মুদি বাজার',
+            'status' => 'active',
+            'is_active' => true,
+        ]);
+        $demoCreditParty = CreditParty::create([
+            'name' => 'ডেমো বাকি দোকানদার',
+            'party_type' => 'shopkeeper',
+            'opening_balance' => 300,
+            'current_balance' => 300,
+            'is_active' => true,
+        ]);
+
+        // Soft delete supplier from profile -> redirects cleanly to /suppliers/active (not 404)
+        $this->actingAs($this->user)
+            ->from("/suppliers/{$demoSup->id}/profile")
+            ->delete("/suppliers/{$demoSup->id}")
+            ->assertRedirect(route('suppliers.active'));
+        $this->assertSoftDeleted('suppliers', ['id' => $demoSup->id]);
+
+        // Soft delete credit party -> moves to Recycle Bin
+        $this->actingAs($this->user)
+            ->delete("/credit-parties/{$demoCreditParty->id}")
+            ->assertRedirect();
+        $this->assertSoftDeleted('credit_parties', ['id' => $demoCreditParty->id]);
+
+        // Recycle bin lists both soft-deleted counts
+        $this->actingAs($this->user)
+            ->get('/recycle-bin?tab=credit_parties')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('RecycleBin/Index')
+                ->where('counts.suppliers', 1)
+                ->where('counts.credit_parties', 1)
+            );
+
+        // Restore supplier even though both activeSup and demoSup have null phone
+        $this->actingAs($this->user)
+            ->post('/recycle-bin/restore', ['type' => 'supplier', 'id' => $demoSup->id])
+            ->assertRedirect();
+        $this->assertNotSoftDeleted('suppliers', ['id' => $demoSup->id]);
+        $this->assertNotSoftDeleted('suppliers', ['id' => $activeSup->id]);
+
+        // Restore credit party -> returns with its exact balance intact
+        $this->actingAs($this->user)
+            ->post('/recycle-bin/restore', ['type' => 'credit_party', 'id' => $demoCreditParty->id])
+            ->assertRedirect();
+        $this->assertNotSoftDeleted('credit_parties', ['id' => $demoCreditParty->id]);
+        $this->assertEquals(300.0, (float) $demoCreditParty->fresh()->current_balance);
+    }
 }

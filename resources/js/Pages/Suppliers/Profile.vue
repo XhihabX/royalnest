@@ -180,6 +180,14 @@ const submitUpdateSupplier = () => {
         preserveScroll: true,
     });
 };
+
+const deleteSupplier = () => {
+    const label = props.statement.supplier.name || props.statement.supplier.company_name || 'এই পার্টি';
+    if (!confirm(`"${label}" কে ডিলিট করে রিসাইকেল বিনে পাঠাবেন?\n(চাইলে পরে রিসাইকেল বিন থেকে আবার ফিরিয়ে আনা যাবে)`)) {
+        return;
+    }
+    router.delete(`/suppliers/${props.statement.supplier.id}`);
+};
 </script>
 
 <template>
@@ -243,10 +251,20 @@ const submitUpdateSupplier = () => {
                     <button
                         type="button"
                         @click="printStatement"
-                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium transition"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium transition cursor-pointer"
                     >
                         <Printer class="w-4 h-4 text-amber-400" />
                         <span>{{ t('print', 'Print') }}</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        @click="deleteSupplier"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-950/60 hover:bg-rose-900/60 text-rose-400 border border-rose-800/50 text-xs font-semibold transition cursor-pointer"
+                        title="রিসাইকেল বিনে পাঠান (ডিলিট)"
+                    >
+                        <Trash2 class="w-4 h-4" />
+                        <span>ডিলিট</span>
                     </button>
                 </div>
             </div>

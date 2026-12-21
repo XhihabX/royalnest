@@ -15,7 +15,8 @@ import {
     Calendar, 
     Plus, 
     X,
-    Send
+    Send,
+    Trash2
 } from 'lucide-vue-next';
 import { useI18n } from '../../Composables/useI18n';
 
@@ -97,6 +98,14 @@ const submitAdvance = () => {
             advanceForm.reset();
         },
     });
+};
+
+const deleteSupplier = (supplier) => {
+    const label = supplier.name || supplier.company_name || 'এই পার্টি';
+    if (!confirm(`"${label}" কে ডিলিট করে রিসাইকেল বিনে পাঠাবেন?\n(চাইলে পরে রিসাইকেল বিন থেকে আবার ফিরিয়ে আনা যাবে)`)) {
+        return;
+    }
+    router.delete(`/suppliers/${supplier.id}`, { preserveScroll: true });
 };
 </script>
 
@@ -285,6 +294,16 @@ const submitAdvance = () => {
                                         >
                                             <FileText class="w-4 h-4 text-amber-400" />
                                         </Link>
+
+                                        <!-- Soft Delete to Recycle Bin -->
+                                        <button
+                                            type="button"
+                                            @click="deleteSupplier(supplier)"
+                                            class="p-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/60 text-rose-400 border border-rose-800/50 transition cursor-pointer"
+                                            title="রিসাইকেল বিনে পাঠান (ডিলিট)"
+                                        >
+                                            <Trash2 class="w-4 h-4" />
+                                        </button>
                                     </div>
                                 </td>
                             </tr>

@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2026-12-21] — Party Soft-Delete to Recycle Bin (Suppliers & Credit Parties)
+
+**What:**
+- Added confirmed **Soft-Delete (রিসাইকেল বিনে পাঠান)** buttons across `Suppliers/Active.vue`, `Suppliers/Directory.vue`, and `Suppliers/Profile.vue`, and fixed `SupplierController::destroy()` to use `$supplier->name ?: $supplier->company_name` and redirect safely to `/suppliers/active` when deleting from a profile page.
+- Updated `Suppliers/Directory.vue` default category to Bangla (`মুদি বাজার`).
+- Integrated `CreditParty` (`বাকি খাতা (পার্টি)`) into `RecycleBinController.php` and `RecycleBin/Index.vue` with a dedicated tab, Restore, and transaction-guarded Super Admin Purge, plus fixed the null-phone restore conflict bug for `Supplier` in `RecycleBinController::restore()`.
+- Added regression test `test_suppliers_and_credit_parties_soft_delete_and_restore_in_recycle_bin` in `tests/Feature/CreditPartyLedgerTest.php`.
+
+---
+
 ## [2026-12-21] — Header Quick Sidebar & Mobile Top Shortcut Bar
 
 **What:**

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use App\Models\CreditParty;
 use App\Models\Employee;
 use App\Models\Product;
 use App\Models\Supplier;
@@ -25,6 +26,7 @@ class RecycleBinController extends Controller
 
         $products = Product::onlyTrashed()->with('category')->latest('deleted_at')->paginate(20, ['*'], 'products_page');
         $suppliers = Supplier::onlyTrashed()->latest('deleted_at')->paginate(20, ['*'], 'suppliers_page');
+        $creditParties = CreditParty::onlyTrashed()->latest('deleted_at')->paginate(20, ['*'], 'credit_parties_page');
         $employees = Employee::onlyTrashed()->latest('deleted_at')->paginate(20, ['*'], 'employees_page');
         $categories = Category::onlyTrashed()->latest('deleted_at')->paginate(20, ['*'], 'categories_page');
 
@@ -32,11 +34,13 @@ class RecycleBinController extends Controller
             'activeTab' => $tab,
             'products' => $products,
             'suppliers' => $suppliers,
+            'creditParties' => $creditParties,
             'employees' => $employees,
             'categories' => $categories,
             'counts' => [
                 'products' => Product::onlyTrashed()->count(),
                 'suppliers' => Supplier::onlyTrashed()->count(),
+                'credit_parties' => CreditParty::onlyTrashed()->count(),
                 'employees' => Employee::onlyTrashed()->count(),
                 'categories' => Category::onlyTrashed()->count(),
             ],
@@ -49,7 +53,7 @@ class RecycleBinController extends Controller
     public function restore(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'type' => 'required|string|in:product,supplier,employee,category',
+            'type' => 'required|string|in:product,supplier,credit_party,employee,category',
             'id' => 'required|integer',
         ]);
 
@@ -71,12 +75,19 @@ class RecycleBinController extends Controller
 
             case 'supplier':
                 $record = Supplier::onlyTrashed()->findOrFail($id);
-                $conflict = Supplier::where('phone', $record->phone)->where('id', '!=', $record->id)->first();
-                if ($conflict) {
-                    throw ValidationException::withMessages([
-                        'restore' => "Cannot restore: An active supplier with phone '{$record->phone}' already exists.",
-                    ]);
+                if (! empty($record->phone)) {
+                    $conflict = Supplier::where('phone', $record->phone)->where('id', '!=', $record->id)->first();
+                    if ($conflict) {
+                        throw ValidationException::withMessages([
+                            'restore' => "Cannot restore: An active supplier with phone '{$record->phone}' already exists.",
+                        ]);
+                    }
                 }
+                $record->restore();
+                break;
+
+            case 'credit_party':
+                $record = CreditParty::onlyTrashed()->findOrFail($id);
                 $record->restore();
                 break;
 
@@ -124,7 +135,7 @@ class RecycleBinController extends Controller
         }
 
         $validated = $request->validate([
-            'type' => 'required|string|in:product,supplier,employee,category',
+            'type' => 'required|string|in:product,supplier,credit_party,employee,category',
             'id' => 'required|integer',
         ]);
 
@@ -153,10 +164,25 @@ class RecycleBinController extends Controller
                 $record = Supplier::onlyTrashed()->findOrFail($id);
                 $hasPurchases = DB::table('purchases')->where('supplier_id', $id)->exists();
                 $hasPayments = DB::table('supplier_payments')->where('supplier_id', $id)->exists();
+                $hasCreditParty = DB::table('credit_parties')->where('supplier_id', $id)->exists();
 
-                if ($hasPurchases || $hasPayments) {
+                if ($hasPurchases || $hasPayments || $hasCreditParty) {
+                    $label = $record->name ?: $record->company_name;
                     throw ValidationException::withMessages([
-                        'purge' => "Cannot permanently delete supplier '{$record->company_name}' because historical purchase invoices or payment vouchers depend on it.",
+                        'purge' => "Cannot permanently delete supplier '{$label}' because historical purchase invoices, payment vouchers, or credit ledger entries depend on it.",
+                    ]);
+                }
+
+                $record->forceDelete();
+                break;
+
+            case 'credit_party':
+                $record = CreditParty::onlyTrashed()->findOrFail($id);
+                $hasTransactions = DB::table('credit_party_transactions')->where('credit_party_id', $id)->exists();
+
+                if ($hasTransactions) {
+                    throw ValidationException::withMessages([
+                        'purge' => "Cannot permanently delete credit party '{$record->name}' because historical credit ledger transactions depend on it. It must remain archived in the Recycle Bin.",
                     ]);
                 }
 
