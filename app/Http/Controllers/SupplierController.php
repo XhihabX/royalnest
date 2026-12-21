@@ -2,21 +2,26 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CreditParty;
 use App\Models\FinancialAccount;
 use App\Models\Product;
 use App\Models\Supplier;
 use App\Models\SupplierProduct;
 use App\Services\AuditLogger;
+use App\Services\CreditPartyService;
 use App\Services\SupplierService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class SupplierController extends Controller
 {
     public function __construct(
-        protected SupplierService $supplierService
+        protected SupplierService $supplierService,
+        protected CreditPartyService $creditPartyService
     ) {}
 
     /**
@@ -81,11 +86,15 @@ class SupplierController extends Controller
         $statementData = $this->supplierService->getSupplierStatement($supplier->id, $startDate, $endDate);
         $accounts = FinancialAccount::where('is_active', true)->orderBy('name')->get();
         $products = Product::where('is_active', true)->orderBy('name')->get();
+        $diningParty = CreditParty::where('supplier_id', $supplier->id)
+            ->with(['transactions' => fn ($q) => $q->limit(15)])
+            ->first();
 
         return Inertia::render('Suppliers/Profile', [
             'statement' => $statementData,
             'accounts' => $accounts,
             'products' => $products,
+            'diningParty' => $diningParty,
             'filters' => [
                 'start_date' => $startDate,
                 'end_date' => $endDate,
@@ -192,10 +201,35 @@ class SupplierController extends Controller
     /**
      * Record payment voucher against supplier due balance.
      */
+    /**
+     * Record a dining due bill (দোকানে খাওয়ার বাকি) for a Supplier/Party.
+     */
+    public function recordDiningDue(Request $request, Supplier $supplier): RedirectResponse
+    {
+        $validated = $request->validate([
+            'amount' => 'required|numeric|min:1',
+            'transaction_date' => 'required|date',
+            'notes' => 'nullable|string|max:500',
+        ]);
+
+        $party = $this->creditPartyService->findOrCreateForSupplier($supplier);
+        $this->creditPartyService->recordDueBill(
+            partyId: $party->id,
+            amount: (float) $validated['amount'],
+            date: $validated['transaction_date'],
+            notes: $validated['notes'] ?? 'পার্টির দোকানে খাওয়ার বাকি',
+            userId: auth()->id() ?: 1
+        );
+
+        return redirect()->back()->with('success', "{$supplier->name}-এর নামে ৳{$validated['amount']} খাওয়ার বাকি লেখা হয়েছে (বাকি খাতা ও আজকের সেলে যুক্ত হয়েছে)।");
+    }
+
     public function payDue(Request $request, Supplier $supplier): RedirectResponse
     {
         $validated = $request->validate([
-            'amount' => 'required|numeric|min:0.01',
+            'amount' => 'nullable|numeric|min:0',
+            'offset_dining_due' => 'nullable|boolean',
+            'offset_amount' => 'nullable|numeric|min:0',
             'payment_date' => 'required|date',
             'payment_account_id' => 'nullable|exists:financial_accounts,id',
             'payment_method' => 'required|string|in:cash,bank,mfs,cheque,other',
@@ -206,19 +240,69 @@ class SupplierController extends Controller
         ]);
 
         $userId = auth()->id() ?? 1;
+        $cashAmount = round((float) ($validated['amount'] ?? 0), 2);
+        $doOffset = ! empty($validated['offset_dining_due']);
+        $offsetAmount = $doOffset ? round((float) ($validated['offset_amount'] ?? 0), 2) : 0.0;
 
-        $payment = $this->supplierService->paySupplierDue(
-            supplierId: $supplier->id,
-            amount: (float) $validated['amount'],
-            paymentDate: $validated['payment_date'],
-            paymentAccountId: ! empty($validated['payment_account_id']) ? (int) $validated['payment_account_id'] : null,
-            paymentMethod: $validated['payment_method'],
-            notes: $validated['notes'] ?? null,
-            userId: $userId,
-            billAllocations: $validated['allocations'] ?? []
-        );
+        if ($cashAmount <= 0 && $offsetAmount <= 0) {
+            return redirect()->back()->withErrors([
+                'amount' => 'পরিশোধ বা খাওয়ার বাকি কাটাকাটির পরিমাণ ০ টাকার বেশি হতে হবে।',
+            ]);
+        }
 
-        return redirect()->back()->with('success', "Payment voucher #{$payment->voucher_no} recorded successfully. Due updated.");
+        $voucherNumbers = [];
+
+        DB::transaction(function () use ($supplier, $validated, $cashAmount, $offsetAmount, $userId, &$voucherNumbers) {
+            if ($offsetAmount > 0) {
+                $party = CreditParty::where('supplier_id', $supplier->id)->first();
+                if (! $party || (float) $party->current_balance < $offsetAmount) {
+                    throw ValidationException::withMessages([
+                        'offset_amount' => 'পার্টির পর্যাপ্ত খাওয়ার বাকি নেই।',
+                    ]);
+                }
+
+                $this->creditPartyService->recordContraOffset(
+                    partyId: $party->id,
+                    amount: $offsetAmount,
+                    date: $validated['payment_date'],
+                    notes: 'পার্টির বিল থেকে খাওয়ার বাকি মাইনাস'.(! empty($validated['notes']) ? " — {$validated['notes']}" : ''),
+                    userId: $userId
+                );
+
+                $offsetPayment = $this->supplierService->paySupplierDue(
+                    supplierId: $supplier->id,
+                    amount: $offsetAmount,
+                    paymentDate: $validated['payment_date'],
+                    paymentAccountId: null,
+                    paymentMethod: 'contra_offset',
+                    notes: 'খাওয়ার বাকি কাটাকাটি (বাকি খাতা)'.(! empty($validated['notes']) ? " — {$validated['notes']}" : ''),
+                    userId: $userId
+                );
+                $voucherNumbers[] = $offsetPayment->voucher_no;
+            }
+
+            if ($cashAmount > 0) {
+                $payment = $this->supplierService->paySupplierDue(
+                    supplierId: $supplier->id,
+                    amount: $cashAmount,
+                    paymentDate: $validated['payment_date'],
+                    paymentAccountId: ! empty($validated['payment_account_id']) ? (int) $validated['payment_account_id'] : null,
+                    paymentMethod: $validated['payment_method'],
+                    notes: $validated['notes'] ?? null,
+                    userId: $userId,
+                    billAllocations: $validated['allocations'] ?? []
+                );
+                $voucherNumbers[] = $payment->voucher_no;
+            }
+        });
+
+        $msg = $offsetAmount > 0 && $cashAmount > 0
+            ? "খাওয়ার বাকি ৳{$offsetAmount} মাইনাস এবং নগদ ৳{$cashAmount} পরিশোধ সম্পন্ন হয়েছে।"
+            : ($offsetAmount > 0
+                ? "খাওয়ার বাকি ৳{$offsetAmount} পার্টি বিল থেকে মাইনাস (কাটাকাটি) হয়েছে।"
+                : 'Payment voucher #'.implode(', #', $voucherNumbers).' recorded successfully. Due updated.');
+
+        return redirect()->back()->with('success', $msg);
     }
 
     /**

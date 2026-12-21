@@ -35,9 +35,12 @@ import {
     UserCog,
     CalendarCheck,
     DollarSign,
+    Search,
+    Mic,
 } from 'lucide-vue-next';
 import { useTheme } from '../Composables/useTheme';
 import { mountUniversalFieldVoice } from '../Composables/useUniversalFieldVoice';
+import UniversalSearchModal from '../Components/UniversalSearchModal.vue';
 
 defineProps({
     title: String,
@@ -56,6 +59,20 @@ const { themes, currentTheme, setTheme, cycleTheme, activeThemeMeta } = useTheme
 
 const showMobileMenu = ref(false);
 const showMoreDropdown = ref(false);
+const showUniversalSearch = ref(false);
+const searchAutoVoice = ref(false);
+
+const openSearch = (withVoice = false) => {
+    searchAutoVoice.value = withVoice;
+    showUniversalSearch.value = true;
+};
+
+const handleGlobalShortcut = (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        openSearch(false);
+    }
+};
 
 const closeDropdowns = (e) => {
     if (!e.target.closest('.more-dropdown-container')) {
@@ -68,6 +85,7 @@ let unmountFieldVoice = null;
 onMounted(() => {
     if (typeof window !== 'undefined') {
         window.addEventListener('click', closeDropdowns);
+        window.addEventListener('keydown', handleGlobalShortcut);
         unmountFieldVoice = mountUniversalFieldVoice();
     }
 });
@@ -75,6 +93,7 @@ onMounted(() => {
 onUnmounted(() => {
     if (typeof window !== 'undefined') {
         window.removeEventListener('click', closeDropdowns);
+        window.removeEventListener('keydown', handleGlobalShortcut);
     }
     if (unmountFieldVoice) {
         unmountFieldVoice();
@@ -215,8 +234,26 @@ const handleLogout = () => {
                     </div>
                 </nav>
 
-                <!-- Right Controls: Theme Switcher + Logout -->
-                <div class="flex items-center gap-2 shrink-0">
+                <!-- Right Controls: Universal Voice Search + Theme Switcher + Logout -->
+                <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                    <button
+                        type="button"
+                        @click="openSearch(false)"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-800 bg-slate-950 hover:bg-slate-800 text-xs font-medium text-slate-200 transition cursor-pointer"
+                        title="সবকিছু খুঁজুন (Ctrl+K)"
+                    >
+                        <Search class="w-3.5 h-3.5 text-amber-400" />
+                        <span class="hidden sm:inline">খুঁজুন...</span>
+                    </button>
+                    <button
+                        type="button"
+                        @click="openSearch(true)"
+                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition cursor-pointer"
+                        title="ভয়েস সার্চ (মুখে বলে যেকোনো সেকশন খুলুন)"
+                    >
+                        <Mic class="w-3.5 h-3.5" />
+                        <span class="hidden sm:inline">ভয়েস</span>
+                    </button>
                     <button
                         type="button"
                         @click="cycleTheme"
@@ -382,5 +419,7 @@ const handleLogout = () => {
                 </div>
             </div>
         </div>
+        <!-- Universal Instant Voice & Text Search Modal -->
+        <UniversalSearchModal v-model="showUniversalSearch" :auto-voice="searchAutoVoice" />
     </div>
 </template>

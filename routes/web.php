@@ -24,6 +24,7 @@ use App\Http\Controllers\StockCountController;
 use App\Http\Controllers\StockLedgerController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\TransactionReversalController;
+use App\Http\Controllers\UniversalSearchController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\VoiceLookupController;
 use App\Http\Controllers\WastageController;
@@ -92,6 +93,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/suppliers/{supplier}/status', [SupplierController::class, 'setStatus'])->name('suppliers.set-status');
         Route::get('/suppliers/{supplier}/profile', [SupplierController::class, 'profile'])->name('suppliers.profile');
         Route::post('/suppliers/{supplier}/pay-due', [SupplierController::class, 'payDue'])->name('suppliers.pay-due');
+        Route::post('/suppliers/{supplier}/dining-due', [SupplierController::class, 'recordDiningDue'])->name('suppliers.dining-due');
         Route::post('/suppliers/{supplier}/advance', [SupplierController::class, 'advance'])->name('suppliers.advance');
         Route::post('/suppliers/{supplier}/products', [SupplierController::class, 'addProduct'])->name('suppliers.add-product');
         Route::delete('/supplier-products/{supplierProduct}', [SupplierController::class, 'deleteProduct'])->name('suppliers.delete-product');
@@ -178,6 +180,9 @@ Route::middleware('auth')->group(function () {
         Route::delete('/suppliers/{supplier}', [SupplierController::class, 'destroy'])->name('suppliers.destroy');
         Route::delete('/employees/{employee}', [EmployeeController::class, 'destroy'])->name('employees.destroy');
     });
+
+    // Universal Instant Voice & Text Search API
+    Route::get('/api/universal-search', [UniversalSearchController::class, 'search'])->name('api.universal-search');
 
     // Customer / Party Credit Ledger (বাকি খাতা — দোকানদার ও পার্টি)
     Route::get('/credit-parties', [CreditPartyController::class, 'index'])->name('credit-parties.index');

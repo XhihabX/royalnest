@@ -6,7 +6,9 @@ use App\Models\Branch;
 use App\Models\CreditParty;
 use App\Models\CreditPartyTransaction;
 use App\Models\DailyCashReconciliation;
+use App\Models\Employee;
 use App\Models\FinancialAccount;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Services\CashReconciliationService;
 use App\Services\CreditPartyService;
@@ -168,5 +170,94 @@ class CreditPartyLedgerTest extends TestCase
                 ->where('summary.total_receivable', 700)
                 ->where('summary.today_credit_sales', 500)
             );
+    }
+
+    public function test_universal_voice_search_disambiguates_staff_roles_tabs_and_parties(): void
+    {
+        $fahimGlass = Employee::create([
+            'employee_id' => 'EMP-101',
+            'name' => 'ফাহিম',
+            'role' => 'গ্লাস বয়',
+            'department' => 'service',
+            'joining_date' => '2026-12-01',
+            'salary_type' => 'daily',
+            'agreed_salary' => 400,
+            'status' => 'active',
+            'is_active' => true,
+        ]);
+        $fahimWaiter = Employee::create([
+            'employee_id' => 'EMP-102',
+            'name' => 'ফাহিম',
+            'role' => 'ওয়েটার',
+            'department' => 'service',
+            'joining_date' => '2026-12-01',
+            'salary_type' => 'daily',
+            'agreed_salary' => 450,
+            'status' => 'active',
+            'is_active' => true,
+        ]);
+        $sup = Supplier::create([
+            'name' => 'রহমান মুদি স্টোর',
+            'company_name' => 'রহমান মুদি স্টোর',
+            'category' => 'মুদি বাজার',
+            'status' => 'active',
+            'current_balance' => 10000,
+            'is_active' => true,
+        ]);
+
+        // 1. "ফাহিম গ্লাস বয় স্যালারি" -> Fahim Glass Boy's salary tab first!
+        $res1 = $this->actingAs($this->user)
+            ->getJson('/api/universal-search?q='.urlencode('ফাহিম গ্লাস বয় স্যালারি'))
+            ->assertOk()
+            ->json('results');
+        $this->assertSame("/employees/{$fahimGlass->id}/profile?tab=salary", $res1[0]['url']);
+
+        // 2. "ফাহিম ওয়েটার হাজিরা" -> Fahim Waiter's attendance tab first!
+        $res2 = $this->actingAs($this->user)
+            ->getJson('/api/universal-search?q='.urlencode('ফাহিম ওয়েটার হাজিরা'))
+            ->assertOk()
+            ->json('results');
+        $this->assertSame("/employees/{$fahimWaiter->id}/profile?tab=attendance", $res2[0]['url']);
+
+        // 3. "মুদি" -> matches Rahman Mudi Store supplier profile
+        $res3 = $this->actingAs($this->user)
+            ->getJson('/api/universal-search?q='.urlencode('মুদি'))
+            ->assertOk()
+            ->json('results');
+        $urls = array_column($res3, 'url');
+        $this->assertContains("/suppliers/{$sup->id}/profile", $urls);
+
+        // 4. Party dining due + contra offset against supplier payable
+        $this->actingAs($this->user)
+            ->post("/suppliers/{$sup->id}/dining-due", [
+                'amount' => 1200,
+                'transaction_date' => '2026-12-21',
+                'notes' => 'দুপুরের খাবার ও চা',
+            ])
+            ->assertRedirect();
+
+        $linkedParty = CreditParty::where('supplier_id', $sup->id)->firstOrFail();
+        $this->assertEquals(1200.0, (float) $linkedParty->current_balance);
+
+        // Settle: offset ৳1,200 dining due + pay ৳3,000 cash -> total payable reduced by ৳4,200, cash only reduced by ৳3,000!
+        $this->actingAs($this->user)
+            ->post("/suppliers/{$sup->id}/pay-due", [
+                'amount' => 3000,
+                'offset_dining_due' => true,
+                'offset_amount' => 1200,
+                'payment_date' => '2026-12-21',
+                'payment_account_id' => $this->cashAccount->id,
+                'payment_method' => 'cash',
+                'notes' => 'সাপ্তাহিক বিল হিসাব',
+            ])
+            ->assertRedirect();
+
+        $sup->refresh();
+        $linkedParty->refresh();
+        $this->cashAccount->refresh();
+
+        $this->assertEquals(5800.0, (float) $sup->current_balance); // 10000 - 1200 - 3000
+        $this->assertEquals(0.0, (float) $linkedParty->current_balance); // 1200 - 1200
+        $this->assertEquals(2000.0, (float) $this->cashAccount->current_balance); // 5000 - 3000 (offset did NOT touch cash!)
     }
 }

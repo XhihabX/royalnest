@@ -26,6 +26,7 @@ const props = defineProps({
     statement: Object,
     accounts: Array,
     products: Array,
+    diningParty: { type: Object, default: null },
     filters: Object,
 });
 
@@ -35,6 +36,7 @@ const activeTab = ref('statement'); // 'statement', 'products', 'settings'
 const showPayModal = ref(false);
 const showAdvanceModal = ref(false);
 const showAddProductModal = ref(false);
+const showDiningDueModal = ref(false);
 
 const startDate = ref(props.filters?.start_date || '');
 const endDate = ref(props.filters?.end_date || '');
@@ -63,11 +65,51 @@ const printStatement = () => {
 // Forms
 const payForm = useForm({
     amount: props.statement.current_balance > 0 ? props.statement.current_balance : '',
+    offset_dining_due: false,
+    offset_amount: 0,
     payment_date: new Date().toISOString().split('T')[0],
     payment_account_id: props.accounts.length > 0 ? props.accounts[0].id : '',
     payment_method: 'cash',
     notes: '',
 });
+
+const openPayModal = () => {
+    const due = Math.max(0, Number(props.statement.current_balance || 0));
+    const dining = Math.max(0, Number(props.diningParty?.current_balance || 0));
+    payForm.amount = due > 0 ? due : '';
+    payForm.offset_dining_due = false;
+    payForm.offset_amount = Math.min(due, dining);
+    showPayModal.value = true;
+};
+
+const toggleDiningOffset = () => {
+    const due = Math.max(0, Number(props.statement.current_balance || 0));
+    const dining = Math.max(0, Number(props.diningParty?.current_balance || 0));
+    const maxOffset = Math.min(due, dining);
+    if (payForm.offset_dining_due) {
+        payForm.offset_amount = maxOffset;
+        payForm.amount = Math.max(0, Number((due - maxOffset).toFixed(2)));
+    } else {
+        payForm.offset_amount = 0;
+        payForm.amount = due > 0 ? due : '';
+    }
+};
+
+const diningForm = useForm({
+    amount: '',
+    transaction_date: new Date().toISOString().split('T')[0],
+    notes: '',
+});
+
+const submitDiningDue = () => {
+    diningForm.post(`/suppliers/${props.statement.supplier.id}/dining-due`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            showDiningDueModal.value = false;
+            diningForm.reset();
+        },
+    });
+};
 
 const submitPayDue = () => {
     payForm.post(`/suppliers/${props.statement.supplier.id}/pay-due`, {
@@ -170,14 +212,23 @@ const submitUpdateSupplier = () => {
                     </div>
                 </div>
 
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                     <button
                         type="button"
-                        @click="showPayModal = true"
-                        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs shadow-lg shadow-rose-950 transition active:scale-95"
+                        @click="openPayModal"
+                        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs shadow-lg shadow-rose-950 transition active:scale-95 cursor-pointer"
                     >
                         <Wallet class="w-4 h-4" />
-                        <span>{{ t('pay_due', 'Record Due Payment') }}</span>
+                        <span>বিল পরিশোধ / হিসাব</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        @click="showDiningDueModal = true"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition cursor-pointer"
+                    >
+                        <Plus class="w-4 h-4" />
+                        <span>খাওয়ার বাকি লিখুন</span>
                     </button>
 
                     <button
@@ -197,6 +248,21 @@ const submitUpdateSupplier = () => {
                         <Printer class="w-4 h-4 text-amber-400" />
                         <span>{{ t('print', 'Print') }}</span>
                     </button>
+                </div>
+            </div>
+
+            <!-- Party Dining Due Banner (খাওয়ার বাকি — Separate Synced Credit Ledger) -->
+            <div v-if="diningParty && Number(diningParty.current_balance || 0) > 0" class="p-4 rounded-2xl bg-amber-950 border border-amber-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
+                <div>
+                    <div class="text-xs font-bold text-amber-300">আমাদের দোকানে এই পার্টির খাওয়ার বাকি বিল</div>
+                    <p class="text-xs text-slate-300 mt-0.5">
+                        বর্তমান খাওয়ার বাকি: <strong class="text-rose-400 text-sm tabular-nums">{{ $tk(diningParty.current_balance) }}</strong>
+                        • বিল পরিশোধের সময় চাইলে এই টাকাটা মাইনাস (কাটাকাটি) করতে পারবেন।
+                    </p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" @click="showDiningDueModal = true" class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs font-semibold text-white cursor-pointer">+ খাওয়ার বাকি</button>
+                    <button type="button" @click="openPayModal" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer">বিল হিসাব / কাটাকাটি</button>
                 </div>
             </div>
 
@@ -550,12 +616,27 @@ const submitUpdateSupplier = () => {
                 <form @submit.prevent="submitPayDue" class="p-6 space-y-4">
                     <div class="grid grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-xs font-semibold text-slate-300 mb-1.5">Amount (৳) *</label>
-                            <input v-model.number="payForm.amount" type="number" step="0.01" min="0.01" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-amber-400 font-mono font-bold focus:outline-none focus:border-amber-500" />
+                            <label class="block text-xs font-semibold text-slate-300 mb-1.5">নগদ / ব্যাংক পরিশোধ (৳)</label>
+                            <input v-model.number="payForm.amount" type="number" step="0.01" min="0" :required="!payForm.offset_dining_due" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-amber-400 font-mono font-bold focus:outline-none focus:border-amber-500" />
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-slate-300 mb-1.5">Date *</label>
                             <input v-model="payForm.payment_date" type="date" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-amber-500" />
+                        </div>
+                    </div>
+
+                    <!-- Optional Contra Offset for Party's Dining Due -->
+                    <div v-if="diningParty && Number(diningParty.current_balance || 0) > 0" class="p-3.5 rounded-xl bg-amber-950 border border-amber-800 space-y-2">
+                        <label class="flex items-center gap-2 text-xs font-bold text-amber-300 cursor-pointer">
+                            <input type="checkbox" v-model="payForm.offset_dining_due" @change="toggleDiningOffset" class="rounded" />
+                            <span>খাওয়ার বাকি ({{ $tk(diningParty.current_balance) }}) বিল থেকে মাইনাস (কাটাকাটি) করুন</span>
+                        </label>
+                        <div v-if="payForm.offset_dining_due" class="grid grid-cols-2 gap-3 pt-1 items-center">
+                            <div>
+                                <label class="block text-[11px] text-slate-300 mb-1">কত টাকা মাইনাস করবেন (৳)</label>
+                                <input v-model.number="payForm.offset_amount" type="number" step="0.01" min="0" :max="Number(diningParty.current_balance)" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white font-bold tabular-nums" />
+                            </div>
+                            <p class="text-[11px] text-slate-300">এই টাকাটা ক্যাশ ড্রয়ার থেকে কাটবে না — শুধু দুই খাতায় কাটাকাটি হবে।</p>
                         </div>
                     </div>
                     <div class="grid grid-cols-2 gap-4">
@@ -582,6 +663,39 @@ const submitUpdateSupplier = () => {
                     <div class="flex justify-end gap-3 pt-3 border-t border-slate-800">
                         <button type="button" @click="showPayModal = false" class="px-4 py-2 text-xs text-slate-400">Cancel</button>
                         <button type="submit" :disabled="payForm.processing" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs shadow">Confirm Payment</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Modal: Record Party Dining Due (দোকানে খাওয়ার বাকি) -->
+        <div v-if="showDiningDueModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm" @click.self="showDiningDueModal = false">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+                <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
+                    <div>
+                        <h3 class="font-bold text-white text-base">পার্টির খাওয়ার বাকি লিখুন</h3>
+                        <p class="text-xs text-slate-400">{{ statement.supplier.name }} — বাকি খাতা ও আজকের সেলে অটো যোগ হবে</p>
+                    </div>
+                    <button type="button" @click="showDiningDueModal = false" class="text-slate-400 hover:text-white cursor-pointer"><X class="w-5 h-5" /></button>
+                </div>
+                <form @submit.prevent="submitDiningDue" class="p-5 space-y-3.5 text-sm">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-300 mb-1">বাকি টাকা (৳) *</label>
+                            <input v-model="diningForm.amount" type="number" step="any" min="1" required placeholder="0" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white font-bold tabular-nums" />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-300 mb-1">তারিখ *</label>
+                            <input v-model="diningForm.transaction_date" type="date" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white font-mono" />
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">বিবরণ / কী খেয়েছেন</label>
+                        <input v-model="diningForm.notes" type="text" placeholder="যেমন: দুপুরের খাবার ও চা" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white" />
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+                        <button type="button" @click="showDiningDueModal = false" class="px-4 py-2 text-xs text-slate-400 cursor-pointer">বাদ দিন</button>
+                        <button type="submit" :disabled="diningForm.processing" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold cursor-pointer">বাকি সেভ করুন</button>
                     </div>
                 </form>
             </div>

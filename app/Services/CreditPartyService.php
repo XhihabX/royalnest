@@ -6,6 +6,7 @@ use App\Models\AccountTransaction;
 use App\Models\CreditParty;
 use App\Models\CreditPartyTransaction;
 use App\Models\FinancialAccount;
+use App\Models\Supplier;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -209,6 +210,72 @@ class CreditPartyService
             ]);
 
             return $txn->fresh();
+        });
+    }
+
+    /**
+     * Find or create the linked CreditParty (খাওয়ার বাকি খাতা) for a Supplier/Party.
+     */
+    public function findOrCreateForSupplier(Supplier $supplier): CreditParty
+    {
+        $existing = CreditParty::where('supplier_id', $supplier->id)->first();
+        if ($existing) {
+            return $existing;
+        }
+
+        return CreditParty::create([
+            'supplier_id' => $supplier->id,
+            'name' => $supplier->name,
+            'shop_name' => $supplier->company_name ?: $supplier->category,
+            'phone' => $supplier->phone,
+            'address' => $supplier->address,
+            'party_type' => 'party',
+            'opening_balance' => 0.00,
+            'current_balance' => 0.00,
+            'notes' => 'পার্টি/মহাজনের সাথে যুক্ত খাওয়ার বাকি খাতা',
+            'is_active' => true,
+        ]);
+    }
+
+    /**
+     * Settle part/all of a party's dining credit via Contra Offset against their Supplier Payable
+     * (no cash moves in/out of the Cash Drawer).
+     */
+    public function recordContraOffset(
+        int $partyId,
+        float $amount,
+        string $date,
+        ?string $notes = null,
+        ?int $userId = null
+    ): CreditPartyTransaction {
+        $amount = round($amount, 2);
+        if ($amount <= 0) {
+            throw ValidationException::withMessages([
+                'offset_amount' => 'মাইনাস করার পরিমাণ অবশ্যই ০ টাকার বেশি হতে হবে।',
+            ]);
+        }
+
+        return DB::transaction(function () use ($partyId, $amount, $date, $notes, $userId) {
+            $party = CreditParty::lockForUpdate()->findOrFail($partyId);
+            if ($amount > round((float) $party->current_balance, 2) + 0.01) {
+                throw ValidationException::withMessages([
+                    'offset_amount' => "খাওয়ার বাকির (৳{$party->current_balance}) চেয়ে বেশি মাইনাস করা যাবে না।",
+                ]);
+            }
+
+            $party->current_balance = max(0.0, round((float) $party->current_balance - $amount, 2));
+            $party->save();
+
+            return CreditPartyTransaction::create([
+                'credit_party_id' => $party->id,
+                'type' => 'collection',
+                'transaction_date' => $date,
+                'amount' => $amount,
+                'financial_account_id' => null,
+                'payment_method' => 'contra_offset',
+                'notes' => $notes ? trim($notes) : 'পার্টির বিল থেকে খাওয়ার বাকি কাটাকাটি',
+                'created_by' => $userId ?? (auth()->id() ?: 1),
+            ]);
         });
     }
 

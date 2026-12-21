@@ -32,7 +32,10 @@ const { t } = useI18n();
 const page = usePage();
 const isVisitor = computed(() => Boolean(page.props.auth?.user?.is_visitor));
 
-const activeTab = ref('salary'); // 'salary', 'attendance', 'advances'
+const initialTab = typeof window !== 'undefined'
+    ? new URLSearchParams(window.location.search).get('tab')
+    : null;
+const activeTab = ref(['salary', 'attendance', 'advances'].includes(initialTab) ? initialTab : 'salary'); // 'salary', 'attendance', 'advances'
 const selectedMonth = ref(props.month);
 const showPaySalaryModal = ref(false);
 const showAdvanceModal = ref(false);

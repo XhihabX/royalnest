@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2026-12-21] — Universal Voice Search Command Bar, Bangla Party Categories & Party Dining-Due Offset
+
+**What:**
+1. **Universal Instant Voice & Text Search** (`app/Http/Controllers/UniversalSearchController.php`, `resources/js/Components/UniversalSearchModal.vue`, `resources/js/Layouts/AppLayout.vue`, `resources/js/Pages/Employees/Profile.vue`):
+   - Added header `খুঁজুন...` (`Ctrl+K`) and `ভয়েস` (`🎤`) command bar supporting instant navigation across pages (`বাকি খাতা`, `পার্টি`, `হাজিরা`, `স্যালারি`, `স্টক`), staff disambiguated by name + role + sub-tab (`"ফাহিম গ্লাস বয় স্যালারি"`, `"ফাহিম ওয়েটার হাজিরা"`), suppliers/parties by name/category, credit parties, and products — auto-opening on single clear voice matches.
+2. **Bangla Party Categories & Supplier Dining-Due Contra Offset** (`2026_12_21_000001_add_supplier_id_to_credit_parties_table.php`, `app/Services/AppOptionsService.php`, `app/Services/CreditPartyService.php`, `app/Http/Controllers/SupplierController.php`, `resources/js/Pages/Suppliers/Profile.vue`):
+   - Replaced default supplier categories with natural Bangla restaurant categories (`মুদি বাজার`, `হলুদ-মরিচ ও মসলা`, `কাঁচাবাজার`, `মাংস ও মুরগি`, `মাছ`, `দুধ ও বেকারি`, `গ্যাস ও জ্বালানি`, `প্যাকেজিং ও টিস্যু`, `অন্যান্য`).
+   - Linked supplier profiles to their dining credit ledger (`credit_parties.supplier_id`), allowing `+ খাওয়ার বাকি লিখুন` directly from a supplier's profile and an optional **`খাওয়ার বাকি বিল থেকে মাইনাস (কাটাকাটি) করুন`** contra-offset checkbox during bill settlement without touching the Cash Drawer.
+3. **Regression Tests** (`tests/Feature/CreditPartyLedgerTest.php`):
+   - Added `test_universal_voice_search_disambiguates_staff_roles_tabs_and_parties` covering role/tab voice search and supplier dining-due contra-offset math.
+
+---
+
 ## [2026-12-21] — Confirmed Staff Attendance Shortcut (Present, Half, Double, Absent + Custom Amount)
 
 **What:**
