@@ -345,15 +345,15 @@ const saveAll = () => {
 </script>
 
 <template>
-    <AppLayout title="সেল ও লাভ-লস">
-        <Head title="সেল ও লাভ-লস — Royal Nest" />
+    <AppLayout title="দিন শেষের ক্লোজিং: সেল ও লাভ-লস">
+        <Head title="দিন শেষের ক্লোজিং: সেল ও লাভ-লস — Royal Nest" />
 
         <div class="space-y-5">
             <!-- Header -->
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                    <h1 class="text-xl sm:text-2xl font-bold text-white tracking-tight">সেল ও লাভ-লস হিসাব</h1>
-                    <p class="text-xs sm:text-sm text-slate-400 mt-0.5">বাম দিক থেকে ১ ট্যাপে আইটেম বেছে ডান দিকের লাভ-লসে নিন</p>
+                    <h1 class="text-xl sm:text-2xl font-bold text-white tracking-tight">দিন শেষের ক্লোজিং: সেল ও লাভ-লস হিসাব</h1>
+                    <p class="text-xs sm:text-sm text-slate-400 mt-0.5">ক্যাশ মিলিয়ে আজকের মোট সেল বের করুন, বাম পাশ থেকে আজকের খরচ বেছে নিন এবং স্টক ও স্টাফ বিল মিলিয়ে নিট লাভ-লস সেভ করুন</p>
                 </div>
                 <div class="flex items-center gap-2 self-start sm:self-auto">
                     <label class="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-800 bg-slate-900 text-xs cursor-pointer">

@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2026-12-21] — Clear Bangla Page Purpose, Navigation Labels & Guidance
+
+**What:**
+- Renamed vague navigation labels (`এন্ট্রি` → `বাজার ও খরচ`, `হিসাব` → `লাভ-লস`, Dashboard CTA `বাজার ও খরচ এন্ট্রি`) in `AppLayout.vue` and `Dashboard.vue`.
+- Replaced half-English / ambiguous headings, subtitles, form labels, and table headers with crystal-clear Bangla purpose guidance across all 10 core operational pages (`Costs/Index.vue`, `Calculator/Daily.vue`, `Expenses/Index.vue`, `Purchases/Index.vue`, `Consumption/Index.vue`, `Products/Index.vue`, `Sales/Daily.vue`, `Cash/Reconciliation.vue`, `Suppliers/Active.vue`, `Suppliers/Directory.vue`).
+
+---
+
 ## [2026-12-21] — Party Soft-Delete to Recycle Bin (Suppliers & Credit Parties)
 
 **What:**

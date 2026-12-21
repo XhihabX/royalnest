@@ -152,8 +152,8 @@ const syncToDailySales = () => {
 </script>
 
 <template>
-    <AppLayout :title="t('cash_reconciliation', 'Daily Cash Reconciliation')">
-        <Head :title="t('cash_reconciliation', 'Daily Cash Reconciliation') + ' - Royal Nest'" />
+    <AppLayout title="ক্যাশ বাক্স মিলানো">
+        <Head title="ক্যাশ বাক্স মিলানো — Royal Nest" />
 
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
             <!-- Header & Date Bar -->
@@ -164,20 +164,21 @@ const syncToDailySales = () => {
                     </div>
                     <div>
                         <h1 class="text-xl font-bold text-white flex items-center gap-2">
-                            <span>{{ t('cash_reconciliation', 'Daily Cash Reconciliation') }}</span>
+                            <span>ক্যাশ বাক্স মিলানো</span>
                             <span
                                 v-if="data.reconciliation?.status === 'confirmed'"
                                 class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
                             >
-                                <Lock class="w-3 h-3" /> {{ t('confirmed', 'Confirmed & Locked') }}
+                                <Lock class="w-3 h-3" /> লক করা
                             </span>
                             <span
                                 v-else
                                 class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30"
                             >
-                                <Clock class="w-3 h-3" /> {{ t('draft', 'Draft') }}
+                                <Clock class="w-3 h-3" /> ড্রাফট
                             </span>
                         </h1>
+                        <p class="text-xs text-slate-400 mt-0.5">গতকালকের ক্যাশ + আজকের বিক্রি − আজকের নগদ খরচ = হাতের নগদ টাকা মিলিয়ে নিন</p>
                         <p class="text-xs text-slate-400 mt-0.5">
                             {{ t('cash_recon_desc', 'Audit cash drawer movements, calculate estimated cash sales and synchronize with daily revenue records.') }}
                         </p>

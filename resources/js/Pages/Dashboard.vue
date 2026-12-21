@@ -144,7 +144,7 @@ const changeDate = (newDate) => {
                     class="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold text-sm transition"
                 >
                     <PlusCircle class="w-4 h-4" />
-                    <span>নতুন এন্ট্রি</span>
+                    <span>বাজার ও খরচ এন্ট্রি</span>
                 </Link>
                 <Link
                     :href="`/reports/daily-summary?date=${date}`"

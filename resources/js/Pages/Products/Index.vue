@@ -70,12 +70,12 @@ const submit = () => {
 </script>
 
 <template>
-    <AppLayout title="Products & Inventory Master">
+    <AppLayout title="মালপত্র ও বর্তমান স্টক">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
             <div>
-                <h1 class="text-2xl font-bold text-white tracking-tight">{{ t('products', 'Products & Ingredients Master') }}</h1>
+                <h1 class="text-xl sm:text-2xl font-bold text-white tracking-tight">মালপত্র ও বর্তমান স্টক</h1>
                 <p class="text-xs text-slate-400 mt-1">
-                    {{ t('products_desc', 'Manage base units, configurable purchase conversions, moving weighted-average costs, and reorder alerts.') }}
+                    স্টকে কোন মাল কতটুকু আছে, কোন লটের রেট কত এবং নতুন মাল/আইটেম যোগ করার মাস্টার তালিকা।
                 </p>
             </div>
 
@@ -92,7 +92,7 @@ const submit = () => {
                     class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs flex items-center space-x-1.5 shadow-lg shadow-amber-500/10 transition cursor-pointer min-h-[40px]"
                 >
                     <Plus class="w-4 h-4" />
-                    <span>{{ t('add_product', 'নতুন মাল যোগ করুন') }}</span>
+                    <span>নতুন মাল যোগ করুন</span>
                 </button>
             </div>
         </div>
@@ -103,14 +103,14 @@ const submit = () => {
                 <table class="w-full text-left text-xs">
                     <thead>
                         <tr class="text-slate-400 bg-slate-950/60 border-b border-slate-800 font-semibold">
-                            <th class="py-3 px-4">{{ t('product_name', 'Item Name') }}</th>
-                            <th class="py-3 px-4">{{ t('category', 'Category') }}</th>
-                            <th class="py-3 px-4">{{ t('base_unit', 'Base Unit') }}</th>
-                            <th class="py-3 px-4">{{ t('purchase_unit', 'Purchase Unit') }}</th>
-                            <th class="py-3 px-4 text-right">{{ t('current_stock', 'On-Hand Stock') }}</th>
-                            <th class="py-3 px-4">Active FIFO Batches (Price by Lot)</th>
-                            <th class="py-3 px-4 text-right">FIFO Inventory Value</th>
-                            <th class="py-3 px-4 text-center">{{ t('status', 'Status') }}</th>
+                            <th class="py-3 px-4">মালের নাম</th>
+                            <th class="py-3 px-4">ক্যাটাগরি</th>
+                            <th class="py-3 px-4">মূল একক</th>
+                            <th class="py-3 px-4">কেনার একক</th>
+                            <th class="py-3 px-4 text-right">বর্তমান স্টক</th>
+                            <th class="py-3 px-4">সক্রিয় FIFO লট (লট অনুযায়ী রেট)</th>
+                            <th class="py-3 px-4 text-right">মোট স্টক মূল্য</th>
+                            <th class="py-3 px-4 text-center">অবস্থা</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-800/60">

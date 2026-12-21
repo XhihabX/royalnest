@@ -173,19 +173,19 @@ const statusColors = {
 </script>
 
 <template>
-    <AppLayout title="Supplier Directory">
-        <Head :title="t('supplier_directory', 'Supplier Directory') + ' — Royal Nest'" />
+    <AppLayout title="সব মহাজন ও পার্টির তালিকা">
+        <Head title="সব মহাজন ও পার্টির তালিকা — Royal Nest" />
 
         <div class="space-y-6">
             <!-- Distinct Top Navigation Bar (Directory vs Active) -->
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-800 pb-4">
                 <div>
-                    <h1 class="text-2xl font-bold text-white tracking-tight flex items-center gap-2.5">
+                    <h1 class="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2.5">
                         <BookOpen class="w-6 h-6 text-amber-500" />
-                        <span>{{ t('supplier_directory', 'Supplier Master Directory') }}</span>
+                        <span>সব মহাজন ও পার্টির তালিকা (ডাইরেক্টরি)</span>
                     </h1>
                     <p class="text-xs text-slate-400 mt-1">
-                        Comprehensive registry of potential and existing vendors, shop locations, agreed rates, and supply catalogs.
+                        নতুন মুদি, মসলা, কাঁচাবাজার বা মাছ-মাংসের পার্টি যোগ করুন, ক্যাটাগরি ঠিক করুন বা পুরনো ডেমো পার্টি ডিলিট করুন।
                     </p>
                 </div>
 
@@ -196,14 +196,14 @@ const statusColors = {
                         class="px-4 py-2 rounded-lg text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center gap-1.5 shadow-sm"
                     >
                         <BookOpen class="w-3.5 h-3.5" />
-                        <span>{{ t('supplier_directory', 'Supplier Directory') }}</span>
+                        <span>সব পার্টির তালিকা</span>
                     </Link>
                     <Link
                         href="/suppliers/active"
                         class="px-4 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition flex items-center gap-1.5"
                     >
                         <Store class="w-3.5 h-3.5" />
-                        <span>{{ t('active_suppliers', 'Active Suppliers & Dues') }}</span>
+                        <span>বাকি ও বিল পরিশোধ</span>
                     </Link>
                 </div>
             </div>

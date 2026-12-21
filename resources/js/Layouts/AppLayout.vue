@@ -109,10 +109,10 @@ onUnmounted(() => {
 
 const coreNav = computed(() => [
     { label: 'হোম', href: '/', icon: LayoutDashboard },
-    { label: 'এন্ট্রি', href: '/daily-costs', icon: PlusCircle },
+    { label: 'বাজার ও খরচ', href: '/daily-costs', icon: PlusCircle },
     { label: 'স্টক', href: '/products', icon: Boxes },
     { label: 'স্টাফ', href: '/employees', icon: Users, badge: unmarkedStaffCount.value > 0 ? unmarkedStaffCount.value : null },
-    { label: 'হিসাব', href: '/calculator', icon: Calculator },
+    { label: 'লাভ-লস', href: '/calculator', icon: Calculator },
     { label: 'রিপোর্ট', href: '/reports/daily-summary', icon: FileText },
 ]);
 
@@ -396,7 +396,7 @@ const handleLogout = () => {
                     :class="['flex flex-col items-center justify-center gap-1 text-[11px] transition', isActive('/daily-costs') ? 'text-amber-400 font-semibold' : 'text-slate-400']"
                 >
                     <PlusCircle class="w-5 h-5" />
-                    <span>এন্ট্রি</span>
+                    <span>বাজার-খরচ</span>
                 </Link>
                 <Link
                     href="/calculator"
@@ -404,7 +404,7 @@ const handleLogout = () => {
                     :class="['flex flex-col items-center justify-center gap-1 text-[11px] transition', isActive('/calculator') ? 'text-amber-400 font-semibold' : 'text-slate-400']"
                 >
                     <Calculator class="w-5 h-5" />
-                    <span>হিসাব</span>
+                    <span>লাভ-লস</span>
                 </Link>
                 <Link
                     href="/reports/daily-summary"

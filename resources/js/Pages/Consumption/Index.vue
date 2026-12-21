@@ -107,12 +107,12 @@ const submit = () => {
 </script>
 
 <template>
-    <AppLayout title="Daily Ingredient Consumption">
+    <AppLayout title="কিচেন ব্যবহার (স্টক থেকে আজকের খরচ)">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
             <div>
-                <h1 class="text-2xl font-bold text-white tracking-tight">{{ t('consumption', 'Daily Ingredient Consumption Entry') }}</h1>
+                <h1 class="text-xl sm:text-2xl font-bold text-white tracking-tight">কিচেন ব্যবহার (স্টক থেকে আজকের খরচ)</h1>
                 <p class="text-xs text-slate-400 mt-1">
-                    {{ t('consumption_desc', 'Manual end-of-day ingredient usage recording with strict Negative Stock Prevention and FIFO lot deduction.') }}
+                    আজ রান্নায় স্টক থেকে কোন মাল কতটুকু খরচ হলো তা এখানে লিখুন — আগের ও নতুন লটের রেট (FIFO) অনুযায়ী অটো খরচ বের হবে।
                 </p>
             </div>
 
@@ -129,7 +129,7 @@ const submit = () => {
                     class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs flex items-center space-x-1.5 shadow-lg shadow-amber-500/10 transition cursor-pointer min-h-[40px]"
                 >
                     <Plus class="w-4 h-4" />
-                    <span>{{ t('record_consumption', 'Record Daily Consumption') }}</span>
+                    <span>আজকের কিচেন খরচ লিখুন</span>
                 </button>
             </div>
         </div>

@@ -80,12 +80,12 @@ const submit = () => {
         <!-- Top Page Header -->
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
             <div>
-                <h1 class="text-2xl font-black text-white tracking-tight flex items-center gap-2">
+                <h1 class="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
                     <ShoppingBag class="w-6 h-6 text-emerald-400" />
-                    <span>{{ t('daily_sales', 'দৈনিক বিক্রয় ও আয় এন্ট্রি') }}</span>
+                    <span>দৈনিক বিক্রয় (সেল) এন্ট্রি</span>
                 </h1>
                 <p class="text-xs text-slate-400 mt-1">
-                    ক্যাশ, বিকাশ, নগদ ও কার্ড বিক্রয় সমন্বয় এবং অটোমেটেড অডিট হিস্টোরি
+                    ক্যাশ, বিকাশ, নগদ ও কার্ডের আজকের বিক্রি লিখুন — বাকি খাতার বাকি বিক্রি অটো আজকের সেলে যোগ হয়।
                 </p>
             </div>
         </div>
@@ -96,7 +96,7 @@ const submit = () => {
                 <div class="flex items-center justify-between mb-4">
                     <div class="flex items-center space-x-2">
                         <ShoppingBag class="w-5 h-5 text-amber-400" />
-                        <h2 class="text-base font-bold text-white">{{ t('record_daily_sales', 'নতুন বিক্রয় এন্ট্রি') }}</h2>
+                        <h2 class="text-base font-bold text-white">নতুন বিক্রয় এন্ট্রি</h2>
                     </div>
 
                     <VoiceInputButton
@@ -107,12 +107,12 @@ const submit = () => {
                     />
                 </div>
                 <p class="text-xs text-slate-400 mb-5">
-                    {{ t('daily_sales_desc', 'Manual end-of-day sales entry with automated payment method reconciliation (Cash, bKash, Nagad, Card).') }}
+                    দিন শেষে ক্যাশ, বিকাশ, নগদ ও কার্ড অনুযায়ী মোট বিক্রির হিসাব এখানে সংরক্ষণ করুন।
                 </p>
 
                 <form @submit.prevent="submit" class="space-y-4 text-xs">
                     <div>
-                        <label class="block text-slate-300 font-medium mb-1">{{ t('date', 'Sales Date') }}</label>
+                        <label class="block text-slate-300 font-medium mb-1">বিক্রির তারিখ</label>
                         <input 
                             type="date" 
                             v-model="form.sales_date" 
@@ -122,7 +122,7 @@ const submit = () => {
                     </div>
 
                     <div>
-                        <label class="block text-slate-300 font-medium mb-1">{{ t('total_sales', 'Total Gross Sales (৳)') }}</label>
+                        <label class="block text-slate-300 font-medium mb-1">মোট বিক্রি (৳)</label>
                         <input 
                             type="number" 
                             step="0.01" 
@@ -135,12 +135,12 @@ const submit = () => {
 
                     <div class="pt-2 border-t border-slate-800/80">
                         <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block mb-2">
-                            {{ t('payment_breakdown', 'Payment Breakdown') }}
+                            পেমেন্ট মাধ্যম অনুযায়ী ভাগ
                         </span>
 
                         <div class="grid grid-cols-2 gap-3">
                             <div>
-                                <label class="block text-slate-400 mb-1">{{ t('cash_sales', 'Cash (৳)') }}</label>
+                                <label class="block text-slate-400 mb-1">ক্যাশ বিক্রি (৳)</label>
                                 <input 
                                     type="number" 
                                     step="0.01" 
@@ -151,7 +151,7 @@ const submit = () => {
                             </div>
 
                             <div>
-                                <label class="block text-slate-400 mb-1">{{ t('bkash_sales', 'bKash (৳)') }}</label>
+                                <label class="block text-slate-400 mb-1">বিকাশ (৳)</label>
                                 <input 
                                     type="number" 
                                     step="0.01" 

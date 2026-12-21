@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue';
-import { useForm, router, usePage } from '@inertiajs/vue3';
+import { useForm, router, usePage, Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { Receipt, Plus, Ban } from 'lucide-vue-next';
 import { useI18n } from '@/Composables/useI18n';
@@ -72,12 +72,13 @@ const submit = () => {
 </script>
 
 <template>
-    <AppLayout title="Operating Expenses">
+    <AppLayout title="দোকান খরচ (বিল ও পরিচালন ব্যয়)">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
             <div>
-                <h1 class="text-2xl font-bold text-white tracking-tight">{{ t('expenses', 'Daily Operating Expenses') }}</h1>
+                <h1 class="text-xl sm:text-2xl font-bold text-white tracking-tight">দোকান খরচ (গ্যাস, বিদ্যুৎ, ভাড়া ও বিল)</h1>
                 <p class="text-xs text-slate-400 mt-1">
-                    {{ t('expenses_desc', 'Track utility bills, rent, gas, maintenance and operating costs strictly separated from inventory purchases.') }}
+                    শুধুমাত্র দোকানের বিল ও পরিচালন খরচ (বাজার/মাল কেনা বাদে)।
+                    <Link href="/daily-costs" class="text-amber-400 hover:underline font-semibold ml-1">সব এন্ট্রি একসাথে দিতে: বাজার ও খরচ →</Link>
                 </p>
             </div>
 
@@ -94,7 +95,7 @@ const submit = () => {
                     class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs flex items-center space-x-1.5 shadow-lg shadow-amber-500/10 transition cursor-pointer min-h-[40px]"
                 >
                     <Plus class="w-4 h-4" />
-                    <span>{{ t('record_expense', 'Add Expense') }}</span>
+                    <span>নতুন দোকান খরচ</span>
                 </button>
             </div>
         </div>
@@ -105,13 +106,13 @@ const submit = () => {
                 <table class="w-full text-left text-xs">
                     <thead>
                         <tr class="text-slate-400 bg-slate-950/60 border-b border-slate-800 font-semibold">
-                            <th class="py-3 px-4">Date</th>
-                            <th class="py-3 px-4">Category</th>
-                            <th class="py-3 px-4">Payee / Vendor</th>
-                            <th class="py-3 px-4 text-right">Amount (৳)</th>
-                            <th class="py-3 px-4">Paid From</th>
-                            <th class="py-3 px-4">Notes</th>
-                            <th class="py-3 px-4 text-right">Action</th>
+                            <th class="py-3 px-4">তারিখ</th>
+                            <th class="py-3 px-4">খরচের খাত</th>
+                            <th class="py-3 px-4">যাকে দেওয়া হয়েছে</th>
+                            <th class="py-3 px-4 text-right">টাকা (৳)</th>
+                            <th class="py-3 px-4">মাধ্যম</th>
+                            <th class="py-3 px-4">নোট</th>
+                            <th class="py-3 px-4 text-right">অ্যাকশন</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-800/60">

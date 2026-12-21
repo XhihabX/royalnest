@@ -350,15 +350,15 @@ const hasAnyEntry = computed(() =>
 </script>
 
 <template>
-    <AppLayout title="নতুন এন্ট্রি">
-        <Head title="নতুন এন্ট্রি — Royal Nest" />
+    <AppLayout title="দৈনিক বাজার, খরচ ও পেমেন্ট এন্ট্রি">
+        <Head title="দৈনিক বাজার, খরচ ও পেমেন্ট এন্ট্রি — Royal Nest" />
 
         <div class="space-y-5">
             <!-- Header -->
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                    <h1 class="text-xl sm:text-2xl font-bold text-white tracking-tight">নতুন এন্ট্রি</h1>
-                    <p class="text-xs sm:text-sm text-slate-400 mt-0.5">হাতে বা মুখে বলে ১টি অথবা একসাথে অনেকগুলো এন্ট্রি দিন</p>
+                    <h1 class="text-xl sm:text-2xl font-bold text-white tracking-tight">দৈনিক বাজার, খরচ ও পেমেন্ট এন্ট্রি</h1>
+                    <p class="text-xs sm:text-sm text-slate-400 mt-0.5">প্রতিদিনের সব টাকা-পয়সার মূল এন্ট্রি: বাজার/মাল কেনা, দোকান খরচ, মহাজনের বিল ও স্টাফ বেতন/অগ্রিম — সব এক জায়গায় দিন</p>
                 </div>
 
                 <div class="flex items-center gap-2 self-start sm:self-auto">
