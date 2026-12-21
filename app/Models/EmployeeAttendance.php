@@ -42,6 +42,10 @@ class EmployeeAttendance extends Model
             return round((float) $overrides->sum('wage_amount'), 2);
         }
 
+        if ($dayRecords->contains(fn (self $row): bool => $row->status === 'present' && $row->shift === 'double')) {
+            return round($dailyRate * 2, 2);
+        }
+
         if ($dayRecords->contains('status', 'present')) {
             return round($dailyRate, 2);
         }

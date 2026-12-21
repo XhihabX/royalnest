@@ -68,9 +68,9 @@ const staffDepartments = computed(() => appOptions.value.staff_departments || [
     { value: 'management', label: 'ম্যানেজমেন্ট', icon: '👔' },
 ]);
 const staffShifts = computed(() => appOptions.value.staff_shifts || [
-    { value: 'morning', label: 'সকাল শিফট' },
-    { value: 'evening', label: 'বিকাল / রাত শিফট' },
-    { value: 'both', label: 'দুই শিফট / ফুল ডে' },
+    { value: 'morning', label: 'সকাল' },
+    { value: 'evening', label: 'বিকাল / রাত' },
+    { value: 'full_day', label: 'পুরো দিন' },
 ]);
 
 const payrollByEmpId = computed(() => {
@@ -108,7 +108,7 @@ const empForm = useForm({
     joining_date: new Date().toISOString().split('T')[0],
     salary_type: 'daily',
     agreed_salary: '',
-    assigned_shift: 'morning',
+    assigned_shift: 'flexible',
     held_salary_days: 0,
     held_salary_amount: 0,
     initial_advance: 0,
@@ -126,7 +126,7 @@ const openAddModal = () => {
     empForm.clearErrors();
     empForm.employee_id = props.nextEmployeeId;
     empForm.department = staffDepartments.value[0]?.value || 'kitchen';
-    empForm.assigned_shift = staffShifts.value[0]?.value || 'morning';
+    empForm.assigned_shift = 'flexible';
     empForm.joining_date = new Date().toISOString().split('T')[0];
     empForm.payment_account_id = props.accounts?.length > 0 ? props.accounts[0].id : '';
     showEmployeeModal.value = true;
@@ -256,6 +256,9 @@ const getDeptLabel = (val) => {
 };
 
 const getShiftLabel = (val) => {
+    if (!val || val === 'flexible') return 'হাজিরায় ঠিক হবে';
+    if (val === 'both' || val === 'full_day') return 'পুরো দিন';
+    if (val === 'double') return 'ডাবল (২x)';
     const found = staffShifts.value.find(s => s.value === val);
     return found ? found.label : val;
 };
@@ -720,10 +723,11 @@ const getShiftLabel = (val) => {
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                                 <div class="flex items-center justify-between mb-1.5">
-                                    <label class="font-semibold text-slate-300">শিফট *</label>
+                                    <label class="font-semibold text-slate-300">ডিফল্ট শিফট (ঐচ্ছিক)</label>
                                     <QuickAddOption group="staff_shifts" button-label="নতুন শিফট" placeholder="যেমন: দুপুর শিফট" />
                                 </div>
-                                <select v-model="empForm.assigned_shift" required class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-amber-500">
+                                <select v-model="empForm.assigned_shift" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-amber-500">
+                                    <option value="flexible">প্রতিদিন হাজিরায় ঠিক হবে</option>
                                     <option v-for="sh in staffShifts" :key="sh.value" :value="sh.value">{{ sh.label }}</option>
                                 </select>
                             </div>

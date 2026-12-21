@@ -52,9 +52,9 @@ class AppOptionsService
                 ['value' => 'management', 'label' => 'ম্যানেজমেন্ট', 'icon' => '👔'],
             ],
             'staff_shifts' => [
-                ['value' => 'morning', 'label' => 'সকাল শিফট', 'time' => '08:00 - 16:00'],
-                ['value' => 'evening', 'label' => 'বিকাল / রাত শিফট', 'time' => '16:00 - 00:00'],
-                ['value' => 'both', 'label' => 'দুই শিফট / ফুল ডে', 'time' => 'Full Day'],
+                ['value' => 'morning', 'label' => 'সকাল', 'time' => '08:00 - 16:00'],
+                ['value' => 'evening', 'label' => 'বিকাল / রাত', 'time' => '16:00 - 00:00'],
+                ['value' => 'full_day', 'label' => 'পুরো দিন', 'time' => 'Full Day'],
             ],
             'expense_categories' => [
                 ['value' => 'electricity', 'label' => 'বিদ্যুৎ বিল'],

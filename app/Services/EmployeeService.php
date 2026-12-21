@@ -179,22 +179,34 @@ class EmployeeService
     {
         DB::transaction(function () use ($date, $records) {
             foreach ($records as $rec) {
+                $empId = (int) $rec['employee_id'];
                 $wageAmount = array_key_exists('wage_amount', $rec) && $rec['wage_amount'] !== null && $rec['wage_amount'] !== ''
                     ? round((float) $rec['wage_amount'], 2)
                     : null;
 
-                EmployeeAttendance::updateOrCreate(
-                    [
-                        'employee_id' => (int) $rec['employee_id'],
-                        'attendance_date' => $date,
-                        'shift' => $rec['shift'] ?? null,
-                    ],
-                    [
+                // Daily shift is confirmed per-day (morning / evening / full_day / double):
+                // update the existing record for this employee+date to avoid duplicate shift rows.
+                $existing = EmployeeAttendance::where('employee_id', $empId)
+                    ->whereDate('attendance_date', $date)
+                    ->first();
+
+                if ($existing) {
+                    $existing->update([
+                        'shift' => $rec['shift'] ?? 'morning',
                         'status' => $rec['status'],
                         'wage_amount' => $wageAmount,
                         'notes' => $rec['notes'] ?? null,
-                    ]
-                );
+                    ]);
+                } else {
+                    EmployeeAttendance::create([
+                        'employee_id' => $empId,
+                        'attendance_date' => $date,
+                        'shift' => $rec['shift'] ?? 'morning',
+                        'status' => $rec['status'],
+                        'wage_amount' => $wageAmount,
+                        'notes' => $rec['notes'] ?? null,
+                    ]);
+                }
             }
         });
 
@@ -216,59 +228,29 @@ class EmployeeService
         $alerts = [];
 
         foreach ($activeEmployees as $emp) {
-            $shiftPref = $emp->assigned_shift ?? 'morning';
-            $recordedShifts = $emp->attendances->pluck('shift')->all();
-            $hasLegacyNull = in_array(null, $recordedShifts, true);
-
-            if ($hasLegacyNull) {
-                // Legacy records with null shift satisfy attendance for the day
+            // Once any attendance row (morning, evening, full_day, or double) is saved for today, clear the alert.
+            if ($emp->attendances->isNotEmpty()) {
                 continue;
             }
 
-            if ($shiftPref === 'morning' || $shiftPref === 'both') {
-                if (! in_array('morning', $recordedShifts, true)) {
-                    $alerts[] = [
-                        'employee_id' => $emp->id,
-                        'employee_code' => $emp->employee_id,
-                        'name' => $emp->name,
-                        'role' => $emp->role,
-                        'department' => $emp->department,
-                        'assigned_shift' => $shiftPref,
-                        'missing_shift' => 'morning',
-                        'shift_label' => 'সকাল শিফট',
-                    ];
-                }
-            }
+            $shiftPref = $emp->assigned_shift ?: 'flexible';
+            $shiftLabel = match ($shiftPref) {
+                'morning' => 'সকাল',
+                'evening' => 'বিকাল / রাত',
+                'full_day', 'both' => 'পুরো দিন',
+                default => 'আজকের শিফট বাকি',
+            };
 
-            if ($shiftPref === 'evening' || $shiftPref === 'both') {
-                if (! in_array('evening', $recordedShifts, true)) {
-                    $alerts[] = [
-                        'employee_id' => $emp->id,
-                        'employee_code' => $emp->employee_id,
-                        'name' => $emp->name,
-                        'role' => $emp->role,
-                        'department' => $emp->department,
-                        'assigned_shift' => $shiftPref,
-                        'missing_shift' => 'evening',
-                        'shift_label' => 'বিকাল / রাত শিফট',
-                    ];
-                }
-            }
-
-            if (! in_array($shiftPref, ['morning', 'evening', 'both'], true)) {
-                if (! in_array($shiftPref, $recordedShifts, true)) {
-                    $alerts[] = [
-                        'employee_id' => $emp->id,
-                        'employee_code' => $emp->employee_id,
-                        'name' => $emp->name,
-                        'role' => $emp->role,
-                        'department' => $emp->department,
-                        'assigned_shift' => $shiftPref,
-                        'missing_shift' => $shiftPref,
-                        'shift_label' => $shiftPref,
-                    ];
-                }
-            }
+            $alerts[] = [
+                'employee_id' => $emp->id,
+                'employee_code' => $emp->employee_id,
+                'name' => $emp->name,
+                'role' => $emp->role,
+                'department' => $emp->department,
+                'assigned_shift' => $shiftPref,
+                'missing_shift' => $shiftPref === 'flexible' ? 'morning' : $shiftPref,
+                'shift_label' => $shiftLabel,
+            ];
         }
 
         return $alerts;

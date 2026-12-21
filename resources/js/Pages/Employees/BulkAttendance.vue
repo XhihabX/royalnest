@@ -19,13 +19,12 @@ const props = defineProps({
 });
 
 const page = usePage();
-const staffShifts = computed(() => {
-    const all = page.props.appOptions?.staff_shifts || [
-        { value: 'morning', label: 'সকাল শিফট' },
-        { value: 'evening', label: 'বিকাল / রাত শিফট' },
-    ];
-    return all.filter(s => s.value !== 'both');
-});
+const dailyShiftOptions = [
+    { value: 'morning', label: 'সকাল' },
+    { value: 'evening', label: 'বিকাল/রাত' },
+    { value: 'full_day', label: 'পুরো দিন' },
+    { value: 'double', label: 'ডাবল (২x)' },
+];
 
 const attendanceDate = ref(props.date);
 const voiceFeedback = ref('');
@@ -39,15 +38,16 @@ const onDateChange = () => {
 const form = useForm({
     date: props.date,
     records: props.employees.map(emp => {
-        const defaultShift = emp.assigned_shift === 'evening' ? 'evening' : (emp.assigned_shift === 'both' ? 'morning' : (emp.assigned_shift || 'morning'));
-        const existingAtt = emp.attendances?.find(a => a.shift === defaultShift) || emp.attendances?.[0];
+        const pref = emp.assigned_shift === 'both' ? 'full_day' : (emp.assigned_shift || 'morning');
+        const defaultShift = ['morning', 'evening', 'full_day'].includes(pref) ? pref : 'morning';
+        const existingAtt = emp.attendances?.[0];
         return {
             employee_id: emp.id,
             name: emp.name,
             role: emp.role,
             salary_type: emp.salary_type || 'daily',
             agreed_salary: Number(emp.agreed_salary || 0),
-            assigned_shift: emp.assigned_shift || 'morning',
+            assigned_shift: emp.assigned_shift || 'flexible',
             shift: existingAtt?.shift || defaultShift,
             photo_url: emp.photo_url,
             employee_id_code: emp.employee_id || ('EMP-' + emp.id),
@@ -96,7 +96,9 @@ const handleVoiceApply = (parsed) => {
 
 const defaultWageFor = (rec) => {
     const rate = rec.salary_type === 'monthly' ? (rec.agreed_salary / 30) : rec.agreed_salary;
-    if (rec.status === 'present') return Math.round(rate);
+    if (rec.status === 'present') {
+        return Math.round(rec.shift === 'double' ? rate * 2 : rate);
+    }
     if (rec.status === 'half_day') return Math.round(rate * 0.5);
     return 0;
 };
@@ -245,12 +247,22 @@ const submitBulk = () => {
                                 </td>
                                 <td class="px-4 py-3.5 text-slate-400 text-xs">{{ rec.role }}</td>
                                 <td class="px-4 py-3.5 text-center">
-                                    <select
-                                        v-model="rec.shift"
-                                        class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-xs text-white focus:outline-none focus:border-amber-400"
-                                    >
-                                        <option v-for="sh in staffShifts" :key="sh.value" :value="sh.value">{{ sh.label }}</option>
-                                    </select>
+                                    <div class="inline-flex flex-wrap justify-center rounded-xl border border-slate-800 p-0.5 bg-slate-950 gap-0.5">
+                                        <button
+                                            v-for="sh in dailyShiftOptions"
+                                            :key="sh.value"
+                                            type="button"
+                                            @click="rec.shift = sh.value; if (sh.value === 'double') rec.status = 'present';"
+                                            :class="[
+                                                'px-2 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer',
+                                                rec.shift === sh.value
+                                                    ? (sh.value === 'double' ? 'bg-amber-500 text-white shadow' : 'bg-emerald-600 text-white shadow')
+                                                    : 'text-slate-400 hover:text-white'
+                                            ]"
+                                        >
+                                            {{ sh.label }}
+                                        </button>
+                                    </div>
                                 </td>
                                 <td class="px-4 py-3.5 text-center">
                                     <div class="inline-flex rounded-xl border border-slate-800 p-0.5 bg-slate-950 gap-0.5">

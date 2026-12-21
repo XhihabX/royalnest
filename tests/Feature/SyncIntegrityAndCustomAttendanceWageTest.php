@@ -630,4 +630,44 @@ class SyncIntegrityAndCustomAttendanceWageTest extends TestCase
             'name' => 'নতুন বাবুর্চি',
         ]);
     }
+
+    public function test_per_day_shift_selection_full_day_vs_one_day_double_duty_wage(): void
+    {
+        $service = app(EmployeeService::class);
+        $emp = $service->createEmployee([
+            'name' => 'জামাল',
+            'role' => 'রুটির কারিগর',
+            'assigned_shift' => 'flexible',
+            'agreed_salary' => 500,
+            'joining_date' => '2026-12-01',
+        ]);
+
+        // Day 1: worked full_day (1x = ৳500)
+        $service->recordBulkAttendance('2026-12-20', [[
+            'employee_id' => $emp->id,
+            'shift' => 'full_day',
+            'status' => 'present',
+        ]]);
+        $this->assertCount(0, $service->getMissingAttendanceAlerts('2026-12-20'));
+        $day1Pnl = app(ProfitLossService::class)->getDailySummary('2026-12-20');
+        $this->assertEquals(500.0, $day1Pnl['operating_costs']['salary_cost']);
+
+        // Day 2: worked double duty (2x = ৳1000) — only for that day!
+        $service->recordBulkAttendance('2026-12-21', [[
+            'employee_id' => $emp->id,
+            'shift' => 'double',
+            'status' => 'present',
+        ]]);
+        $day2Pnl = app(ProfitLossService::class)->getDailySummary('2026-12-21');
+        $this->assertEquals(1000.0, $day2Pnl['operating_costs']['salary_cost']);
+
+        // Day 3: back to single morning shift (1x = ৳500)
+        $service->recordBulkAttendance('2026-12-22', [[
+            'employee_id' => $emp->id,
+            'shift' => 'morning',
+            'status' => 'present',
+        ]]);
+        $day3Pnl = app(ProfitLossService::class)->getDailySummary('2026-12-22');
+        $this->assertEquals(500.0, $day3Pnl['operating_costs']['salary_cost']);
+    }
 }

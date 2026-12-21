@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2026-12-21] — Per-Day Shift Confirmation (Morning, Evening, Full Day & One-Day Double Duty)
+
+**What:**
+- Separated `পুরো দিন` (`full_day`, 1× daily wage) from one-day `ডাবল (২x)` (`double`, 2× daily wage) so regular full-day staff are tracked in their own category and double duty is marked per-day inside attendance rather than permanently on the staff profile.
+- Made shift optional (`প্রতিদিন হাজিরায় ঠিক হবে`) when adding/editing staff in `Employees/Index.vue`, and added 1-tap shift pills (`সকাল` | `বিকাল/রাত` | `পুরো দিন` | `ডাবল (২x)`) per row in `Employees/BulkAttendance.vue`.
+- Updated `EmployeeAttendance::resolveDailyWage()` (2× for `double` + `present`, 1× for `morning`/`evening`/`full_day`) and `EmployeeService::recordBulkAttendance()` / `getMissingAttendanceAlerts()` to cleanly update per-day shifts without duplicate rows or stale alerts.
+- Added regression test `test_per_day_shift_selection_full_day_vs_one_day_double_duty_wage`.
+
+---
+
+## [2026-12-20] — Fix All Invisible Hover States & Number Input Mic Overlap
+
+**What:**
+- Fixed `.hover:text-white:hover` across 59 UI locations in `warm-paper` and `soft-neutral` light themes (which previously turned text pure white on light backgrounds, making hovered links/tabs/buttons invisible).
+- Guaranteed crisp `#ffffff` text and icons whenever hovering onto any solid accent fill (`hover:bg-amber-*`, `hover:bg-emerald-*`, `hover:bg-rose-*`, `hover:bg-blue-*`, `hover:bg-indigo-*`) across all 3 themes.
+- Hid native `<input type="number">` spin arrows so the universal inline voice mic buttons sit cleanly without overlapping browser controls.
+
+---
+
 ## [2026-12-20] — Royal Emerald Theme Overhaul & Universal Instant Field Voice Input
 
 **What:**

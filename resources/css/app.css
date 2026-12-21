@@ -284,13 +284,16 @@
 }
 
 /* ============================================================================
- * Light-Theme Contrast Safeguards (self + descendants on solid/gradient fills)
+ * Light-Theme Contrast Safeguards (normal + hover, self + descendants)
  * ============================================================================ */
 :root[data-theme='warm-paper'] .text-white,
-:root[data-theme='soft-neutral'] .text-white {
+:root[data-theme='soft-neutral'] .text-white,
+:root[data-theme='warm-paper'] .hover\:text-white:hover,
+:root[data-theme='soft-neutral'] .hover\:text-white:hover {
     color: var(--rn-ink);
 }
 
+/* Solid / gradient backgrounds ALWAYS keep crisp pure white text (normal & hover, self & children) */
 :root[data-theme='warm-paper'] :is(
     .bg-amber-400, .bg-amber-500, .bg-amber-600, .bg-amber-700,
     .bg-emerald-500, .bg-emerald-600, .bg-emerald-700,
@@ -304,7 +307,7 @@
     .bg-purple-500, .bg-purple-600,
     .bg-cyan-500, .bg-cyan-600,
     [class*='bg-gradient-to-']
-):is(.text-white, .text-slate-950),
+):is(.text-white, .text-slate-950, .hover\:text-white:hover),
 :root[data-theme='warm-paper'] :is(
     .bg-amber-400, .bg-amber-500, .bg-amber-600, .bg-amber-700,
     .bg-emerald-500, .bg-emerald-600, .bg-emerald-700,
@@ -318,7 +321,7 @@
     .bg-purple-500, .bg-purple-600,
     .bg-cyan-500, .bg-cyan-600,
     [class*='bg-gradient-to-']
-) :is(.text-white, .text-slate-950),
+) :is(.text-white, .text-slate-950, .hover\:text-white:hover),
 :root[data-theme='soft-neutral'] :is(
     .bg-amber-400, .bg-amber-500, .bg-amber-600, .bg-amber-700,
     .bg-emerald-500, .bg-emerald-600, .bg-emerald-700,
@@ -332,7 +335,7 @@
     .bg-purple-500, .bg-purple-600,
     .bg-cyan-500, .bg-cyan-600,
     [class*='bg-gradient-to-']
-):is(.text-white, .text-slate-950),
+):is(.text-white, .text-slate-950, .hover\:text-white:hover),
 :root[data-theme='soft-neutral'] :is(
     .bg-amber-400, .bg-amber-500, .bg-amber-600, .bg-amber-700,
     .bg-emerald-500, .bg-emerald-600, .bg-emerald-700,
@@ -346,8 +349,24 @@
     .bg-purple-500, .bg-purple-600,
     .bg-cyan-500, .bg-cyan-600,
     [class*='bg-gradient-to-']
-) :is(.text-white, .text-slate-950) {
+) :is(.text-white, .text-slate-950, .hover\:text-white:hover) {
     color: #ffffff;
+}
+
+/* Hovering onto ANY solid accent fill guarantees crisp #ffffff text & icons in ALL 3 themes */
+:is(
+    .hover\:bg-amber-400, .hover\:bg-amber-500, .hover\:bg-amber-600,
+    .hover\:bg-emerald-500, .hover\:bg-emerald-600,
+    .hover\:bg-rose-500, .hover\:bg-rose-600,
+    .hover\:bg-red-500, .hover\:bg-blue-500, .hover\:bg-indigo-500
+):hover,
+:is(
+    .hover\:bg-amber-400, .hover\:bg-amber-500, .hover\:bg-amber-600,
+    .hover\:bg-emerald-500, .hover\:bg-emerald-600,
+    .hover\:bg-rose-500, .hover\:bg-rose-600,
+    .hover\:bg-red-500, .hover\:bg-blue-500, .hover\:bg-indigo-500
+):hover * {
+    color: #ffffff !important;
 }
 
 /* Primary action buttons: Royal Dark Emerald Green in light themes, Soft Emerald in dark */
@@ -356,20 +375,46 @@
     background-color: #0d5c46;
     color: #ffffff;
 }
-:root[data-theme='warm-paper'] .hover\:bg-amber-400:hover,
-:root[data-theme='soft-neutral'] .hover\:bg-amber-400:hover,
-:root[data-theme='warm-paper'] .hover\:bg-amber-600:hover,
-:root[data-theme='soft-neutral'] .hover\:bg-amber-600:hover {
-    background-color: #094534;
+:root[data-theme='warm-paper'] :is(.hover\:bg-amber-400, .hover\:bg-amber-500, .hover\:bg-amber-600):hover,
+:root[data-theme='soft-neutral'] :is(.hover\:bg-amber-400, .hover\:bg-amber-500, .hover\:bg-amber-600):hover {
+    background-color: #084232;
     color: #ffffff;
 }
-:root[data-theme='soft-charcoal'] .bg-amber-500 {
+:root[data-theme='warm-paper'] :is(.hover\:bg-emerald-500, .hover\:bg-emerald-600):hover,
+:root[data-theme='soft-neutral'] :is(.hover\:bg-emerald-500, .hover\:bg-emerald-600):hover {
+    background-color: #084232;
+    color: #ffffff;
+}
+:root[data-theme='warm-paper'] :is(.hover\:bg-rose-500, .hover\:bg-rose-600):hover,
+:root[data-theme='soft-neutral'] :is(.hover\:bg-rose-500, .hover\:bg-rose-600):hover {
+    background-color: #8c182c;
+    color: #ffffff;
+}
+:root[data-theme='soft-charcoal'] :is(.bg-amber-500, .bg-emerald-500) {
     background-color: #2f9e76;
     color: #ffffff;
 }
-:root[data-theme='soft-charcoal'] .bg-amber-500.text-slate-950,
-:root[data-theme='soft-charcoal'] .bg-amber-500 .text-slate-950 {
+:root[data-theme='soft-charcoal'] :is(.bg-amber-500, .bg-emerald-500, .bg-amber-400):is(.text-slate-950, .text-white),
+:root[data-theme='soft-charcoal'] :is(.bg-amber-500, .bg-emerald-500, .bg-amber-400) :is(.text-slate-950, .text-white) {
     color: #ffffff;
+}
+:root[data-theme='soft-charcoal'] :is(.hover\:bg-amber-400, .hover\:bg-amber-500, .hover\:bg-amber-600, .hover\:bg-emerald-500):hover {
+    background-color: #248260;
+    color: #ffffff;
+}
+:root[data-theme='soft-charcoal'] :is(.hover\:bg-rose-500, .hover\:bg-rose-600):hover {
+    background-color: #be2542;
+    color: #ffffff;
+}
+
+/* Hide native number input spin arrows so inline voice mic buttons sit cleanly without overlap */
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+input[type='number'] {
+    -moz-appearance: textfield;
 }
 
 /* Soften dark-coded shadows & modal backdrops in light themes */
